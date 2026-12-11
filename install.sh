@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Zanaves install script.
+# Deja todo listo para lanzar: launcher en ~/.local/bin, entrada de escritorio
+# con la ruta real y, si hay uv, el NER (Presidio) dentro de .venv.
+#
+# Usage:
+#   ./install.sh               # instala todo (NER incluido si hay uv)
+#   ./install.sh --no-ner      # solo regex, sin descargar el modelo
+#   ./install.sh --uninstall   # quita launcher y entrada de escritorio
+#   ./install.sh --help
+#
+# El repo no se copia ni se mueve: el launcher apunta a esta carpeta, asi que
+# `git pull` actualiza la app sin reinstalar. Si mueves el repo de sitio,
+# vuelve a correr ./install.sh.
+
+APP="zanaves"
+REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+BIN="${HOME}/.local/bin"
+APP_DIR="${HOME}/.local/share/applications"
+ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
+NER_MODEL_URL="https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
+
+log()  { printf '\n\033[1;32m[+] %s\033[0m\n' "$*"; }
+warn() { printf '\n\033[1;33m[!] %s\033[0m\n' "$*"; }
+info() { printf '     %s\n' "$*"; }
+die()  { printf '\n\033[1;31m[!] %s\033[0m\n' "$*" >&2; exit 1; }
+
+usage() {
+    cat <<EOF
+Zanaves installer: launcher, entrada de escritorio y NER opcional.
+
+Usage:
+  ./install.sh              Instala en ~/.local (sin root)
+  ./install.sh --no-ner     Omitir Presidio (la app queda solo con regex)
+  ./install.sh --uninstall  Quitar launcher y entrada de escritorio
+
+Notas:
+  - El repo no se copia: el launcher apunta a esta carpeta. Actualizar
+    es \`git pull\` + lanzar; tras mover el repo, reinstalar.
+  - El NER (~500 MB) vive en .venv dentro del repo (ignorado por git).
+EOF
+}
+
+check_python() {
+    command -v python3 >/dev/null 2>&1 || die "python3 no encontrado"
+    python3 -c "import sys; sys.exit(sys.version_info < (3, 11))" \
+        || die "necesitas python3 >= 3.11"
+    python3 -c "import gi; gi.require_version('Gtk', '4.0'); gi.require_version('Adw', '1')" 2>/dev/null \
+        || warn "GTK4/libadwaita no disponibles con este python: dnf install python3-gobject gtk4 libadwaita"
+}
+
+install_launcher() {
+    mkdir -p "${BIN}"
+    cat > "${BIN}/${APP}" <<LAUNCHER
+#!/usr/bin/env sh
+# Generado por Zanaves install.sh: ejecuta la app desde el repo.
+REPO_DIR="${REPO_DIR}"
+if [ -x "\${REPO_DIR}/.venv/bin/python" ]; then
+    PY="\${REPO_DIR}/.venv/bin/python"
+else
+    PY="python3"
+fi
+: "\${GSK_RENDERER:=cairo}"
+export GSK_RENDERER
+exec "\${PY}" "\${REPO_DIR}/app/zanaves.py" "\$@"
+LAUNCHER
+    chmod 755 "${BIN}/${APP}"
+    info "${BIN}/${APP}"
+}
+
+install_desktop() {
+    mkdir -p "${APP_DIR}"
+    sed "s|^Exec=.*|Exec=${BIN}/${APP}|" "${REPO_DIR}/${APP}.desktop" \
+        > "${APP_DIR}/${APP}.desktop"
+    chmod 644 "${APP_DIR}/${APP}.desktop"
+    info "${APP_DIR}/${APP}.desktop"
+}
+
+install_icon() {
+    [ -f "${REPO_DIR}/assets/${APP}.svg" ] || return 0
+    mkdir -p "${ICON_DIR}"
+    install -m644 "${REPO_DIR}/assets/${APP}.svg" "${ICON_DIR}/${APP}.svg"
+    info "${ICON_DIR}/${APP}.svg"
+}
+
+install_ner() {
+    if [ -x "${REPO_DIR}/.venv/bin/python" ]; then
+        info "NER ya instalado, se reutiliza ${REPO_DIR}/.venv"
+        return 0
+    fi
+    if ! command -v uv >/dev/null 2>&1; then
+        warn "uv no encontrado: NER omitido (la app funciona igual con regex)"
+        return 0
+    fi
+    ( cd "${REPO_DIR}"
+      uv venv --system-site-packages
+      uv pip install "presidio-analyzer[spacy]"
+      uv pip install "${NER_MODEL_URL}" )
+    info "NER listo en ${REPO_DIR}/.venv"
+}
+
+update_caches() {
+    command -v update-desktop-database >/dev/null 2>&1 \
+        && update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
+}
+
+uninstall() {
+    rm -f "${BIN}/${APP}" "${APP_DIR}/${APP}.desktop" "${ICON_DIR}/${APP}.svg"
+    info "Quitados launcher, entrada de escritorio e icono."
+    warn "El repo y su .venv no se tocan; borra ${REPO_DIR}/.venv para liberar el NER."
+    exit 0
+}
+
+for arg in "$@"; do
+    case "$arg" in
+        -h | --help) usage; exit 0 ;;
+        --uninstall) uninstall ;;
+    esac
+done
+
+WITH_NER=1
+for arg in "$@"; do
+    [ "$arg" = "--no-ner" ] && WITH_NER=0
+done
+
+log "Instalando Zanaves (${REPO_DIR})..."
+check_python
+install_launcher
+install_desktop
+install_icon
+[ "${WITH_NER}" -eq 1 ] && install_ner
+update_caches
+
+log "Listo. Lanza con: ${APP}"
+info "En tu menu de aplicaciones aparece como Занавес."
+info "Desinstala con: ./install.sh --uninstall"

@@ -20,18 +20,27 @@ marcador-valor vive solo en memoria mientras la app esta abierta.
 ## Uso
 
 ```bash
-just run        # sin NER: solo las regex
+./install.sh    # una sola vez: launcher, menu de apps y NER si hay uv
+zanaves         # desde el terminal o desde tu menu de aplicaciones
 ```
 
-`GSK_RENDERER=cairo` usa render por software: suficiente para esta
-ventana y evita problemas de drivers si el GTK viene de Nix sobre una
-distro que no es NixOS.
+`install.sh` escribe un launcher en `~/.local/bin` que apunta al repo
+(sin copiarlo) y genera la entrada de escritorio con la ruta real. El
+repo no se mueve de sitio, asi que actualizar es `git pull` y lanzar;
+si lo mueves, vuelve a correr `./install.sh`.
 
-### Con nombres y direcciones (una sola vez)
+- `./install.sh --no-ner`: sin Presidio (arranque ligero, solo regex).
+- `./install.sh --uninstall`: quita launcher y entrada de escritorio.
+
+`GSK_RENDERER=cairo` (render por software) va integrado en el launcher,
+evita problemas de drivers si el GTK viene de Nix sobre una distro que no
+es NixOS, y se puede sobreescribir con tu propia variable de entorno.
+
+Sin instalar nada tambien corre directo:
 
 ```bash
-just ner-setup  # crea el venv con Presidio y el modelo (~500 MB)
-just ner        # uso diario con NER
+GSK_RENDERER=cairo python3 app/zanaves.py   # solo regex
+GSK_RENDERER=cairo .venv/bin/python app/zanaves.py   # con NER
 ```
 
 En la ventana:

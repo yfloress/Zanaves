@@ -17,3 +17,15 @@ ner-setup:
 # Suite de tests.
 test:
 	python3 -m unittest discover -s tests
+
+# Instalacion completa (launcher + escritorio + NER si hay uv).
+install:
+	./install.sh
+
+# Instalacion sin descargar el modelo de nombres.
+install-basic:
+	./install.sh --no-ner
+
+# Quita launcher y entrada de escritorio.
+uninstall:
+	./install.sh --uninstall

@@ -3,8 +3,8 @@ Type=Application
 Name=Занавес
 GenericName=Zanaves
 Comment=Enmascara datos personales antes de compartir texto
-# Ajusta la ruta a tu copia del repositorio.
-Exec=env GSK_RENDERER=cairo python3 /home/YOU/Zanaves/app/zanaves.py
+Exec=zanaves
+Icon=zanaves
 Terminal=false
 Categories=Utility;Security;
 StartupWMClass=cl.zanaves.App
