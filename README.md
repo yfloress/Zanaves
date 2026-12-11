@@ -42,7 +42,8 @@ sin él, la app funciona igual con las regex.
 
 `~/.config/zanaves/config.toml`: activa o desactiva detectores, define la
 allowlist de valores que nunca se enmascaran y elige el modelo de NER
-(`es_core_news_lg` por defecto).
+(`es_core_news_lg` por defecto). Con `ZANAVES_OPAQUE=0` la ventana vuelve
+a translúcida, para escritorios con blur que prefieran ese estilo.
 
 ## Licencia
 
