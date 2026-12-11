@@ -24,6 +24,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core"))
@@ -37,6 +38,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 import engine  # noqa: E402
+import ner  # noqa: E402
 from logic import MaskSession  # noqa: E402
 
 APP_ID = "cl.zanaves.App"
@@ -51,6 +53,8 @@ ENTITY_COLORS = {
     "CREDIT_CARD": "rgba(192,28,40,0.30)",
     "IPV4": "rgba(33,144,145,0.30)",
     "IPV6": "rgba(33,144,145,0.30)",
+    "PERSON": "rgba(214,143,176,0.30)",
+    "LOCATION": "rgba(180,130,90,0.30)",
 }
 SECRET_COLOR = "rgba(224,138,25,0.30)"
 
@@ -106,6 +110,42 @@ class Window(Adw.ApplicationWindow):
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key_pressed)
         self.add_controller(keys)
+
+        self._start_ner(header)
+
+    # ------------------------------------------------------------------
+    # Nombres y direcciones (NER opcional)
+    # ------------------------------------------------------------------
+
+    def _start_ner(self, header: Adw.HeaderBar) -> None:
+        """Carga el modelo en segundo plano si esta disponible; mientras, solo regex."""
+        if not self.cfg.get("ner", {}).get("enabled", True):
+            return
+        if not ner.available():
+            return
+        model_name = self.cfg.get("ner", {}).get("model", "es_core_news_md")
+        self.ner_spinner = Gtk.Spinner()
+        self.ner_spinner.start()
+        header.pack_end(self.ner_spinner)
+        threading.Thread(target=self._load_ner, args=(model_name,), daemon=True).start()
+
+    def _load_ner(self, model_name: str) -> None:
+        try:
+            model = ner.NerModel(model_name)
+        except Exception:  # dependencias o modelo rotos: la app sigue con regex
+            model = None
+        GLib.idle_add(self._ner_ready, model)
+
+    def _ner_ready(self, model) -> bool:
+        self.ner_spinner.stop()
+        self.ner_spinner.set_visible(False)
+        if model is None:
+            self.toast.add_toast(Adw.Toast.new("No se pudo cargar el modelo de nombres"))
+        else:
+            self.session.ner = model
+            self.schedule_mask_refresh()
+            self.toast.add_toast(Adw.Toast.new("Nombres y direcciones activos"))
+        return False
 
     # ------------------------------------------------------------------
     # Paginas
