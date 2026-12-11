@@ -56,15 +56,11 @@ install_launcher() {
     cat > "${BIN}/${APP}" <<LAUNCHER
 #!/usr/bin/env sh
 # Generado por Zanaves install.sh: ejecuta la app desde el repo.
+# El NER (si hay .venv) corre aparte; el GUI siempre usa el python del sistema.
 REPO_DIR="${REPO_DIR}"
-if [ -x "\${REPO_DIR}/.venv/bin/python" ]; then
-    PY="\${REPO_DIR}/.venv/bin/python"
-else
-    PY="python3"
-fi
 : "\${GSK_RENDERER:=cairo}"
 export GSK_RENDERER
-exec "\${PY}" "\${REPO_DIR}/app/zanaves.py" "\$@"
+exec python3 "\${REPO_DIR}/app/zanaves.py" "\$@"
 LAUNCHER
     chmod 755 "${BIN}/${APP}"
     info "${BIN}/${APP}"
@@ -86,7 +82,8 @@ install_icon() {
 }
 
 install_ner() {
-    if [ -x "${REPO_DIR}/.venv/bin/python" ]; then
+    if [ -x "${REPO_DIR}/.venv/bin/python" ] \
+        && "${REPO_DIR}/.venv/bin/python" -c "import spacy" >/dev/null 2>&1; then
         info "NER ya instalado, se reutiliza ${REPO_DIR}/.venv"
         return 0
     fi
@@ -94,9 +91,12 @@ install_ner() {
         warn "uv no encontrado: NER omitido (la app funciona igual con regex)"
         return 0
     fi
+    # El NER corre en su propio proceso con un python gestionado por uv:
+    # el del sistema suele ir por delante de las wheels de spaCy y forzaria
+    # compilar (preshed, blis...). Con 3.12 todo llega como wheel.
     ( cd "${REPO_DIR}"
-      uv venv --system-site-packages
-      uv pip install "presidio-analyzer[spacy]"
+      uv venv --python 3.12
+      uv pip install spacy
       uv pip install "${NER_MODEL_URL}" )
     info "NER listo en ${REPO_DIR}/.venv"
 }

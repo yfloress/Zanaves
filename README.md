@@ -39,8 +39,7 @@ es NixOS, y se puede sobreescribir con tu propia variable de entorno.
 Sin instalar nada tambien corre directo:
 
 ```bash
-GSK_RENDERER=cairo python3 app/zanaves.py   # solo regex
-GSK_RENDERER=cairo .venv/bin/python app/zanaves.py   # con NER
+GSK_RENDERER=cairo python3 app/zanaves.py   # usa NER solo si .venv existe
 ```
 
 En la ventana:
@@ -83,19 +82,30 @@ Escribe por stderr un resumen tipo `RUT, EMAIL×2`.
 ## Nombres y direcciones (opcional)
 
 Las regex no detectan nombres propios ni direcciones en texto libre. La
-app puede usar Presidio con spaCy, cargandolo en segundo plano al abrir
-(mientras carga, funciona solo con regex, y sin el sigue igual):
+app puede cargar spaCy en segundo plano al abrir (mientras carga,
+funciona solo con regex, y sin el sigue igual):
 
 ```bash
-uv venv --system-site-packages
-uv pip install "presidio-analyzer[spacy]"
+just ner-setup
+```
+
+equivalente a:
+
+```bash
+uv venv --python 3.12
+uv pip install spacy
 uv pip install "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
 ```
 
-(equivalente a `just ner-setup`)
+El NER corre en su **propio proceso** con ese python del venv,
+gestionado por uv, y la GUI le habla por stdin/stdout. Dos razones:
 
-`--system-site-packages` reutiliza el PyGObject del sistema dentro del
-venv. Ajusta la version del modelo a la de tu spaCy (`3.8.0` aqui). Para
+- El python del sistema suele ir por delante de las wheels de spaCy
+  (compilar `preshed`/`blis` de fuente es lento y fragil); con 3.12
+  todo llega compilado de fabrica.
+- El GUI solo necesita PyGObject, corriendo con cualquier python.
+
+Ajusta la version del modelo a la de tu spaCy (`3.8.0` aqui). Para
 desactivarlo o cambiar el modelo:
 
 ```toml
