@@ -55,8 +55,12 @@ ENTITY_COLORS = {
 SECRET_COLOR = "rgba(224,138,25,0.30)"
 
 # Superficie propia para los campos de texto: teñida con el acento del
-# sistema y opaca bajo reglas de blur del compositor.
+# sistema y opaca bajo reglas de blur del compositor. La ventana se pinta
+# solida para que el blur del compositor no tenga nada que mostrar.
 CSS = b"""
+window.background {
+    background-color: @window_bg_color;
+}
 textview.zanaves-field {
     background-color: mix(@window_bg_color, @accent_bg_color, 0.12);
     border-radius: 8px;
