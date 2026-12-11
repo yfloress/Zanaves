@@ -75,9 +75,26 @@ install_desktop() {
 
 install_icon() {
     [ -f "${REPO_DIR}/assets/${APP}.svg" ] || return 0
-    mkdir -p "${ICON_DIR}"
-    install -m644 "${REPO_DIR}/assets/${APP}.svg" "${ICON_DIR}/${APP}.svg"
-    info "${ICON_DIR}/${APP}.svg"
+    local hicolor="${HOME}/.local/share/icons/hicolor"
+    mkdir -p "${hicolor}/scalable/apps"
+    # Sin icon.theme, GTK puede ignorar el hicolor del usuario por completo.
+    # Preferimos copiar el canonico del sistema; si no existe, uno minimo.
+    if [ ! -f "${hicolor}/icon.theme" ]; then
+        if [ -f "/usr/share/icons/hicolor/icon.theme" ]; then
+            cp /usr/share/icons/hicolor/icon.theme "${hicolor}/icon.theme"
+        else
+            printf '%s\n' \
+                "[Icon Theme]" \
+                "Name=Hicolor" \
+                "Comment=Fallback icon theme" \
+                "Directories=scalable/apps,scalable/mimetypes,48x48/apps,64x64/apps,128x128/apps" \
+                > "${hicolor}/icon.theme"
+        fi
+    fi
+    install -m644 "${REPO_DIR}/assets/${APP}.svg" "${hicolor}/scalable/apps/${APP}.svg"
+    info "${hicolor}/scalable/apps/${APP}.svg"
+    command -v gtk-update-icon-cache >/dev/null 2>&1 \
+        && gtk-update-icon-cache -q -f -t "${hicolor}" >/dev/null 2>&1 || true
 }
 
 ner_model() {
