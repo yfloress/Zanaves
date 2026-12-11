@@ -95,7 +95,7 @@ equivalente a:
 uv python install 3.12
 uv venv --python 3.12 --clear
 uv pip install spacy
-uv pip install "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
+uv pip install "https://github.com/explosion/spacy-models/releases/download/es_core_news_lg-3.8.0/es_core_news_lg-3.8.0-py3-none-any.whl"
 ```
 
 El NER corre en su **propio proceso** con ese python del venv,
@@ -106,12 +106,12 @@ gestionado por uv, y la GUI le habla por stdin/stdout. Dos razones:
   todo llega compilado de fabrica.
 - El GUI solo necesita PyGObject, corriendo con cualquier python.
 
-Ajusta la version del modelo a la de tu spaCy (`3.8.0` aqui). Para
-desactivarlo o cambiar el modelo:
+Ajusta la version del modelo a la de tu spaCy (`3.8.0` aqui). Para uno
+mas grande y preciso, cambia la config y reinstala — `./install.sh`
+instala el modelo que la config pida:
 
 ```toml
 [ner]
-enabled = false
 model = "es_core_news_lg"
 ```
 

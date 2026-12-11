@@ -20,7 +20,6 @@ REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 BIN="${HOME}/.local/bin"
 APP_DIR="${HOME}/.local/share/applications"
 ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
-NER_MODEL_URL="https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
 
 log()  { printf '\n\033[1;32m[+] %s\033[0m\n' "$*"; }
 warn() { printf '\n\033[1;33m[!] %s\033[0m\n' "$*"; }
@@ -81,26 +80,46 @@ install_icon() {
     info "${ICON_DIR}/${APP}.svg"
 }
 
+ner_model() {
+    # El modelo vive en la config ([ner] model); la del usuario gana a defaults.
+    local model=""
+    local f
+    for f in "${HOME}/.config/zanaves/config.toml" "${REPO_DIR}/core/defaults.toml"; do
+        if [ -f "$f" ]; then
+            model="$(sed -n 's/^model *= *"\([^"]*\)".*/\1/p' "$f" | head -1)"
+            [ -n "$model" ] && break
+        fi
+    done
+    printf '%s' "${model:-es_core_news_md}"
+}
+
 install_ner() {
-    if [ -x "${REPO_DIR}/.venv/bin/python" ] \
-        && "${REPO_DIR}/.venv/bin/python" -c "import spacy" >/dev/null 2>&1; then
-        info "NER ya instalado, se reutiliza ${REPO_DIR}/.venv"
-        return 0
-    fi
     if ! command -v uv >/dev/null 2>&1; then
         warn "uv no encontrado: NER omitido (la app funciona igual con regex)"
         return 0
     fi
+    local model
+    model="$(ner_model)"
+    local venv_py="${REPO_DIR}/.venv/bin/python"
+
+    # Venv y spaCy solo si faltan (un venv a medio instalar se recrea entero).
     # El NER corre en su propio proceso con un python gestionado por uv:
     # el del sistema suele ir por delante de las wheels de spaCy y forzaria
     # compilar (preshed, blis...). Con 3.12 todo llega como wheel.
-    ( cd "${REPO_DIR}"
-      # uv en modo 'manual' (tipico en Nix) no baja pythons por si solo.
-      uv python install 3.12
-      uv venv --python 3.12 --clear
-      uv pip install spacy
-      uv pip install "${NER_MODEL_URL}" )
-    info "NER listo en ${REPO_DIR}/.venv"
+    if ! [ -x "${venv_py}" ] || ! "${venv_py}" -c "import spacy" >/dev/null 2>&1; then
+        ( cd "${REPO_DIR}"
+          uv python install 3.12
+          uv venv --python 3.12 --clear
+          uv pip install spacy )
+    fi
+    # El modelo configurado, si falta.
+    if "${venv_py}" -c "import ${model}" >/dev/null 2>&1; then
+        info "NER ya instalado (modelo ${model})"
+    else
+        ( cd "${REPO_DIR}"
+          uv pip install "https://github.com/explosion/spacy-models/releases/download/${model}-3.8.0/${model}-3.8.0-py3-none-any.whl" )
+        info "Modelo ${model} instalado en ${REPO_DIR}/.venv"
+    fi
 }
 
 update_caches() {

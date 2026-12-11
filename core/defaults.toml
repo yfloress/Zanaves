@@ -39,4 +39,4 @@ values = [
 # Nombres y direcciones con spaCy, solo en la app (requiere .venv; ver README).
 # El NER corre en su propio proceso con el python del venv.
 enabled = true
-model = "es_core_news_md"
+model = "es_core_news_lg"
