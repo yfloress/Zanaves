@@ -27,17 +27,32 @@ def _overlaps(f: engine.Finding, others: list[engine.Finding]) -> bool:
 
 
 class MaskSession:
-    """Estado de la sesion: mapa de marcadores y valores excluidos por el usuario."""
+    """Estado de la sesion: mapa de marcadores y valores excluidos por el usuario.
+
+    Los marcadores se numeran reciclando los numeros libres: al escribir, los
+    valores parciales (medio correo, medio nombre) no dejan corridas raras
+    como PERSON_2 como primer hallazgo. Los valores que ya viajaron al
+    portapapeles se protegen del reciclaje: restaurar debe seguir devolviendo
+    lo que se envio de verdad.
+    """
 
     def __init__(self, ner=None) -> None:
         self.smap = engine.SessionMap()
         self.excluded: set[str] = set()
         self.ner = ner
+        self._copied: set[str] = set()
+        self._last_active: list[engine.Finding] = []
 
     def reset(self) -> None:
         """Borra el mapa de marcadores y las exclusiones (el NER se conserva)."""
         self.smap.clear()
         self.excluded.clear()
+        self._copied.clear()
+        self._last_active = []
+
+    def mark_copied(self) -> None:
+        """Protege del reciclaje los valores de la ultima salida copiada."""
+        self._copied.update(f.value for f in self._last_active)
 
     def mask(self, text: str, cfg: dict) -> tuple[str, list[engine.Finding]]:
         """Enmascara el texto; los valores excluidos quedan tal cual.
@@ -59,9 +74,54 @@ class MaskSession:
             extra = [f for f in extra if not _overlaps(f, findings)]
             findings = sorted(findings + extra, key=lambda f: f.start)
         active = [f for f in findings if f.value not in self.excluded]
+        self._last_active = active
+        self._assign_tokens(active)
         masked = engine.mask_findings(text, active, self.smap)
         return masked, findings
 
     def restore(self, text: str) -> tuple[str, int]:
         """Reemplaza los marcadores de la sesion por sus valores reales."""
         return engine.restore_text(text, self.smap)
+
+    def _assign_tokens(self, active: list[engine.Finding]) -> None:
+        """Asigna marcadores reciclando numeros libres por entidad.
+
+        Los valores ya copiados conservan su marcador (restaurar debe devolver
+        lo que se envio); el resto se renumera compacto en orden de lectura.
+        """
+        keep = {f.value for f in active} | self._copied
+        for val in list(self.smap.v2t):
+            if val not in keep:
+                tok = self.smap.v2t.pop(val)
+                self.smap.t2v.pop(tok, None)
+
+        # Numeros fijos: los de valores que ya viajaron al portapapeles.
+        fixed: dict[str, set[int]] = {}
+        for val in self._copied:
+            tok = self.smap.v2t.get(val)
+            if tok:
+                entity, _, n = tok[2:-2].rpartition("_")
+                fixed.setdefault(entity, set()).add(int(n))
+
+        taken: dict[str, set[int]] = {e: set(ns) for e, ns in fixed.items()}
+        seen: dict[str, str] = {}
+        for f in active:
+            if f.value in self._copied:
+                f.token = self.smap.v2t[f.value]
+            elif f.value in seen:
+                f.token = seen[f.value]
+                continue
+            else:
+                nums = taken.setdefault(f.entity, set())
+                n = 1
+                while n in nums:
+                    n += 1
+                nums.add(n)
+                f.token = f"<<{f.entity}_{n}>>"
+                old = self.smap.v2t.get(f.value)
+                if old and old != f.token:
+                    self.smap.t2v.pop(old, None)
+                self.smap.v2t[f.value] = f.token
+                self.smap.t2v[f.token] = f.value
+            seen[f.value] = f.token
+        self.smap.counters = {e: max(ns) for e, ns in taken.items() if ns}

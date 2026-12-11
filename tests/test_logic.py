@@ -111,7 +111,29 @@ class TestMaskSession(unittest.TestCase):
         s.excluded.add("a@b.cl")
         masked, _ = s.mask("correo a@b.cl y ademas c@d.cl", CFG)
         self.assertIn("a@b.cl", masked)
-        self.assertIn(marker("EMAIL", 2), masked)
+        self.assertIn(marker("EMAIL", 1), masked)
+
+    def test_numeracion_no_se_contamina_al_escribir(self):
+        s = MaskSession()
+        s.mask("escribe a@b.cl", CFG)
+        # el usuario sigue escribiendo y el valor anterior desaparece
+        masked, _ = s.mask("escribe c@d.cl", CFG)
+        self.assertEqual(masked, "escribe " + marker("EMAIL", 1))
+
+    def test_valores_copiados_no_se_reciclan(self):
+        s = MaskSession()
+        s.mask("escribe a@b.cl", CFG)
+        s.mark_copied()
+        masked, _ = s.mask("escribe c@d.cl", CFG)
+        self.assertEqual(masked, "escribe " + marker("EMAIL", 2))
+        self.assertEqual(s.restore(marker("EMAIL", 1))[0], "a@b.cl")
+
+    def test_exclusion_libera_su_numero(self):
+        s = MaskSession()
+        s.mask("a@b.cl c@d.cl", CFG)
+        s.excluded.add("a@b.cl")
+        masked, _ = s.mask("a@b.cl c@d.cl", CFG)
+        self.assertEqual(masked, "a@b.cl " + marker("EMAIL", 1))
 
     def test_reset_limpia_mapa_y_exclusiones(self):
         s = MaskSession()

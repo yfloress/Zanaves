@@ -340,6 +340,7 @@ class Window(Adw.ApplicationWindow):
         return False
 
     def on_copy_mask(self, *_args) -> None:
+        self.session.mark_copied()
         self._copy(self._buffer_text(self.output), self._active_count)
 
     def on_copy_restore(self, *_args) -> None:

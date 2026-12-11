@@ -276,10 +276,15 @@ class SessionMap:
 # ---------------------------------------------------------------------------
 
 def mask_findings(text: str, findings: list[Finding], smap: SessionMap) -> str:
-    """Reemplaza el tramo de cada hallazgo por su marcador de sesion."""
+    """Reemplaza el tramo de cada hallazgo por su marcador de sesion.
+
+    Un hallazgo que ya trae token (asignado por la logica de la app) lo
+    conserva; al resto se le asigna uno nuevo del mapa.
+    """
     out, last = [], 0
     for f in findings:
-        f.token = smap.token_for(f.entity, f.value)
+        if not f.token:
+            f.token = smap.token_for(f.entity, f.value)
         out.append(text[last:f.start])
         out.append(f.token)
         last = f.end

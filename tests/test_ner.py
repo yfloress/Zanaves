@@ -49,6 +49,16 @@ class TestEtiquetas(unittest.TestCase):
         spec.loader.exec_module(worker)
         self.assertEqual(worker.LABELS, ner.LABELS)
 
+    def test_plausible_filtra_tokens_sueltos_con_digitos(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ner_worker", BASE / "app" / "ner_worker.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        self.assertFalse(worker.plausible("juanito1234"))
+        self.assertTrue(worker.plausible("Providencia 1234"))
+        self.assertTrue(worker.plausible("Juan Perez"))
+
 
 if __name__ == "__main__":
     unittest.main()

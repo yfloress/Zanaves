@@ -21,6 +21,7 @@ del python del GUI. Termina solo cuando el GUI cierra su stdin.
 """
 
 import json
+import re
 import sys
 
 # Etiquetas de spaCy en espanol (y sus equivalentes) a entidades de Zanaves.
@@ -30,6 +31,17 @@ LABELS = {
     "LOC": "LOCATION",
     "GPE": "LOCATION",
 }
+
+_HAS_DIGIT = re.compile(r"\d")
+
+
+def plausible(value: str) -> bool:
+    """Filtra falsos positivos tipicos del NER en texto informal.
+
+    Un token suelto que mezcla letras y digitos (claves, usuarios, IDs) no es
+    ni persona ni lugar; las direcciones con numeros abarcan varios tokens.
+    """
+    return not (len(value.split()) == 1 and _HAS_DIGIT.search(value))
 
 
 def main() -> None:
@@ -47,10 +59,12 @@ def main() -> None:
                     "start": ent.start_char,
                     "end": ent.end_char,
                     "entity": LABELS[ent.label_],
-                    "value": text[ent.start_char:ent.end_char],
+                    "value": value,
                 }
                 for ent in nlp(text).ents
                 if ent.label_ in LABELS
+                for value in (text[ent.start_char:ent.end_char],)
+                if plausible(value)
             ]
             reply = {"findings": findings}
         except Exception as exc:  # una linea mala no tumba el proceso
