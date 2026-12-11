@@ -365,15 +365,14 @@ class Window(Adw.ApplicationWindow):
 
     def on_copy_mask(self, *_args) -> None:
         self.session.mark_copied()
-        self._copy(self._buffer_text(self.output), self._active_count)
+        count = self._active_count
+        msg = "Copiado: {} enmascarados".format(count) if count else "Copiado sin detecciones"
+        self._copy(self._buffer_text(self.output), msg)
 
     def on_copy_restore(self, *_args) -> None:
-        text = self._buffer_text(self.restore_output)
-        if not text:
-            return
-        self.toast.add_toast(Adw.Toast.new("Copiado"))
+        self._copy(self._buffer_text(self.restore_output), "Copiado")
 
-    def _copy(self, text: str, masked_count: int) -> None:
+    def _copy(self, text: str, msg: str) -> None:
         if not text:
             return
 
@@ -388,10 +387,6 @@ class Window(Adw.ApplicationWindow):
             self.get_clipboard().set_text(text)
             warning = " (sin wl-copy, el texto se pierde al cerrar)"
 
-        if masked_count:
-            msg = "Copiado: {} enmascarados".format(masked_count)
-        else:
-            msg = "Copiado sin detecciones"
         self.toast.add_toast(Adw.Toast.new(msg + warning))
 
     def on_new_session(self, *_args) -> None:
