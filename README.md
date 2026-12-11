@@ -20,12 +20,19 @@ marcador-valor vive solo en memoria mientras la app esta abierta.
 ## Uso
 
 ```bash
-GSK_RENDERER=cairo python3 app/zanaves.py
+just run        # sin NER: solo las regex
 ```
 
 `GSK_RENDERER=cairo` usa render por software: suficiente para esta
 ventana y evita problemas de drivers si el GTK viene de Nix sobre una
 distro que no es NixOS.
+
+### Con nombres y direcciones (una sola vez)
+
+```bash
+just ner-setup  # crea el venv con Presidio y el modelo (~500 MB)
+just ner        # uso diario con NER
+```
 
 En la ventana:
 
@@ -74,8 +81,9 @@ app puede usar Presidio con spaCy, cargandolo en segundo plano al abrir
 uv venv --system-site-packages
 uv pip install "presidio-analyzer[spacy]"
 uv pip install "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
-.venv/bin/python app/zanaves.py
 ```
+
+(equivalente a `just ner-setup`)
 
 `--system-site-packages` reutiliza el PyGObject del sistema dentro del
 venv. Ajusta la version del modelo a la de tu spaCy (`3.8.0` aqui). Para
