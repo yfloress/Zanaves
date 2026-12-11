@@ -54,6 +54,16 @@ ENTITY_COLORS = {
 }
 SECRET_COLOR = "rgba(224,138,25,0.30)"
 
+# Superficie propia para los campos de texto: se distinguen del fondo de la
+# ventana y quedan opacos bajo reglas de blur del compositor.
+CSS = b"""
+textview.zanaves-field {
+    background-color: @card_bg_color;
+    border-radius: 8px;
+    padding: 8px;
+}
+"""
+
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, **kwargs) -> None:
@@ -154,11 +164,12 @@ class Window(Adw.ApplicationWindow):
 
     @staticmethod
     def _make_text_view(editable: bool) -> Gtk.TextView:
+        css = ["zanaves-field"] + ([] if editable else ["monospace"])
         view = Gtk.TextView(
             editable=editable,
             cursor_visible=editable,
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
-            css_classes=["monospace"] if not editable else [],
+            css_classes=css,
         )
         view.set_vexpand(True)
         return view
@@ -353,6 +364,13 @@ class Window(Adw.ApplicationWindow):
 
 
 def on_activate(app: Adw.Application) -> None:
+    provider = Gtk.CssProvider()
+    provider.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(),
+        provider,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+    )
     win = Window(application=app)
     win.present()
     win.offer_paste()
