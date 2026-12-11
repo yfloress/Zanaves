@@ -46,7 +46,21 @@ class StubNer:
         return self._findings
 
 
+class StubNerRoto:
+    """NER que revienta: simula un proceso caido."""
+
+    def find(self, _text: str) -> list[g.Finding]:
+        raise RuntimeError("proceso muerto")
+
+
 class TestNerEnSesion(unittest.TestCase):
+    def test_ner_roto_se_desactiva_y_sigue_con_regex(self):
+        s = MaskSession(ner=StubNerRoto())
+        masked, findings = s.mask("correo a@b.cl", CFG)
+        self.assertEqual(masked, "correo " + marker("EMAIL", 1))
+        self.assertEqual([f.entity for f in findings], ["EMAIL"])
+        self.assertIsNone(s.ner)
+
     def test_hallazgos_ner_se_enmascaran(self):
         s = MaskSession(ner=StubNer(g.Finding(20, 35, "PERSON", "Nombre Apellido")))
         text = "correo a@b.cl firma Nombre Apellido"

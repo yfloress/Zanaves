@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import sys
+
 import engine
 
 
@@ -48,7 +50,13 @@ class MaskSession:
         """
         findings = engine.find(text, cfg)
         if self.ner is not None:
-            extra = [f for f in self.ner.find(text) if not _overlaps(f, findings)]
+            try:
+                extra = self.ner.find(text)
+            except Exception:  # proceso NER caido: se desactiva y seguimos con regex
+                print("zanaves: NER desactivado tras un error", file=sys.stderr)
+                self.ner = None
+                extra = []
+            extra = [f for f in extra if not _overlaps(f, findings)]
             findings = sorted(findings + extra, key=lambda f: f.start)
         active = [f for f in findings if f.value not in self.excluded]
         masked = engine.mask_findings(text, active, self.smap)

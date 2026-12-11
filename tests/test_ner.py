@@ -13,9 +13,9 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
-"""Tests del modulo NER: sin Presidio instalado deben quedar en verde."""
+"""Tests del NER: sin venv ni spaCy instalados deben quedar en verde."""
 
-import importlib.util
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -25,23 +25,29 @@ sys.path.insert(0, str(BASE / "core"))
 sys.path.insert(0, str(BASE / "app"))
 import ner  # noqa: E402
 
-import engine as g  # noqa: E402
-
 
 class TestNerDisponible(unittest.TestCase):
-    def test_available_refleja_la_instalacion(self):
-        tiene = importlib.util.find_spec("presidio_analyzer") is not None
+    def test_available_refleja_el_venv(self):
+        py = ner.venv_python()
+        tiene = py.is_file() and os.access(py, os.X_OK)
         self.assertEqual(ner.available(), tiene)
 
-    def test_entidades_fijas(self):
-        self.assertEqual(ner.ENTITIES, ("PERSON", "LOCATION"))
 
+class TestEtiquetas(unittest.TestCase):
+    def test_mapa_cubre_espanol_e_ingles(self):
+        self.assertEqual(ner.LABELS["PER"], "PERSON")
+        self.assertEqual(ner.LABELS["LOC"], "LOCATION")
+        self.assertEqual(ner.LABELS["GPE"], "LOCATION")
 
-class TestNerFormato(unittest.TestCase):
-    def test_findings_usan_el_formato_del_motor(self):
-        """El contrato de NerModel: engine.Finding con span valido."""
-        f = g.Finding(0, 4, "PERSON", "Juan")
-        self.assertEqual((f.start, f.end, f.entity, f.value), (0, 4, "PERSON", "Juan"))
+    def test_worker_y_cliente_coinciden(self):
+        # El worker corre en el venv: su mapa de etiquetas se duplica a proposito,
+        # estos tests avisan si alguna vez divergen.
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ner_worker", BASE / "app" / "ner_worker.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        self.assertEqual(worker.LABELS, ner.LABELS)
 
 
 if __name__ == "__main__":
