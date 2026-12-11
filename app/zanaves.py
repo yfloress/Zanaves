@@ -443,6 +443,8 @@ def on_activate(app: Adw.Application) -> None:
 
 def main() -> int:
     app = Adw.Application(application_id=APP_ID)
+    if hasattr(app, "set_default_icon_name"):  # GTK >= 4.10
+        app.set_default_icon_name("zanaves")
     app.connect("activate", on_activate)
     return app.run(sys.argv)
 

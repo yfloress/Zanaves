@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/zanaves.svg" width="96" alt="Logo de Zanaves"></p>
+
 # Занавес (Zanaves)
 
 Enmascara datos personales y secretos antes de compartir texto, y

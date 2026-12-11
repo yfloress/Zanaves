@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Zanaves: telon cerrado; lo que queda detras no se ve. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a1a28"/>
+      <stop offset="1" stop-color="#33101a"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <!-- barra con remates -->
+  <rect x="22" y="26" width="84" height="5" rx="2.5" fill="#e2aa54"/>
+  <circle cx="19" cy="28.5" r="4.5" fill="#e2aa54"/>
+  <circle cx="109" cy="28.5" r="4.5" fill="#e2aa54"/>
+  <!-- telon cerrado con dobladillo festoneado -->
+  <path d="M24 33 H104 V86
+           A4 4 0 0 0 96 86 A4 4 0 0 0 88 86 A4 4 0 0 0 80 86 A4 4 0 0 0 72 86
+           A4 4 0 0 0 64 86 A4 4 0 0 0 56 86 A4 4 0 0 0 48 86 A4 4 0 0 0 40 86
+           A4 4 0 0 0 32 86 A4 4 0 0 0 24 86 Z"
+        fill="#a83a4e"/>
+  <!-- pliegues -->
+  <g fill="#7e2940">
+    <rect x="30" y="38" width="3.5" height="44" rx="1.75"/>
+    <rect x="40.5" y="38" width="3.5" height="44" rx="1.75"/>
+    <rect x="51" y="38" width="3.5" height="44" rx="1.75"/>
+    <rect x="61.5" y="38" width="3.5" height="44" rx="1.75"/>
+    <rect x="72" y="38" width="3.5" height="44" rx="1.75"/>
+    <rect x="82.5" y="38" width="3.5" height="44" rx="1.75"/>
+    <rect x="93" y="38" width="3.5" height="44" rx="1.75"/>
+  </g>
+  <!-- dobladillo dorado -->
+  <path d="M104 86
+           A4 4 0 0 0 96 86 A4 4 0 0 0 88 86 A4 4 0 0 0 80 86 A4 4 0 0 0 72 86
+           A4 4 0 0 0 64 86 A4 4 0 0 0 56 86 A4 4 0 0 0 48 86 A4 4 0 0 0 40 86
+           A4 4 0 0 0 32 86 A4 4 0 0 0 24 86"
+        fill="none" stroke="#e2aa54" stroke-width="1.5"/>
+  <!-- borlas -->
+  <g fill="#e2aa54">
+    <circle cx="100" cy="92.5" r="2"/>
+    <circle cx="92" cy="92.5" r="2"/>
+    <circle cx="84" cy="92.5" r="2"/>
+    <circle cx="76" cy="92.5" r="2"/>
+    <circle cx="68" cy="92.5" r="2"/>
+    <circle cx="60" cy="92.5" r="2"/>
+    <circle cx="52" cy="92.5" r="2"/>
+    <circle cx="44" cy="92.5" r="2"/>
+    <circle cx="36" cy="92.5" r="2"/>
+    <circle cx="28" cy="92.5" r="2"/>
+  </g>
+</svg>
