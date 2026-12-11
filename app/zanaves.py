@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+# Zanaves — a local tool that masks personal data and secrets in text before you share it.
+# Copyright (C) 2026  yfloress
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
+"""Занавес (Zanaves): enmascara datos personales antes de compartir texto.
+
+Requiere GTK4 y libadwaita con PyGObject. El resto es libreria estandar.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "core"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+import engine  # noqa: E402
+from logic import MaskSession  # noqa: E402
+
+APP_ID = "cl.zanaves.App"
+DEBOUNCE_MS = 150
+WL_COPY_TIMEOUT = 2
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.cfg = engine.load_config()
+        self.session = MaskSession()
+        self._pending_refresh = 0
+        self._active_count = 0
+
+        self.set_title("Занавес")
+        self.set_default_size(640, 600)
+
+        self.input = self._make_text_view(editable=True)
+        self.input.get_buffer().connect("changed", self.schedule_refresh)
+        self.output = self._make_text_view(editable=False)
+
+        copy_btn = Gtk.Button(label="Copiar", css_classes=["suggested-action"])
+        copy_btn.connect("clicked", self.on_copy)
+
+        header = Adw.HeaderBar()
+        header.pack_end(copy_btn)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        box.append(Gtk.Label(label="Texto original", halign=Gtk.Align.START, css_classes=["title-4"]))
+        box.append(self._scrolled(self.input))
+        box.append(Gtk.Label(label="Resultado", halign=Gtk.Align.START, css_classes=["title-4"]))
+        box.append(self._scrolled(self.output))
+
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(header)
+        toolbar.set_content(box)
+
+        self.toast = Adw.ToastOverlay()
+        self.toast.set_child(toolbar)
+        self.set_content(self.toast)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key_pressed)
+        self.add_controller(keys)
+
+    # ------------------------------------------------------------------
+    # Constructores de widgets
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _make_text_view(editable: bool) -> Gtk.TextView:
+        view = Gtk.TextView(
+            editable=editable,
+            cursor_visible=editable,
+            wrap_mode=Gtk.WrapMode.WORD_CHAR,
+            css_classes=["monospace"] if not editable else [],
+        )
+        view.set_vexpand(True)
+        return view
+
+    @staticmethod
+    def _scrolled(view: Gtk.TextView) -> Gtk.ScrolledWindow:
+        scroll = Gtk.ScrolledWindow(min_content_height=180)
+        scroll.set_child(view)
+        return scroll
+
+    # ------------------------------------------------------------------
+    # Actualizacion en vivo
+    # ------------------------------------------------------------------
+
+    def schedule_refresh(self, *_args) -> None:
+        if self._pending_refresh:
+            GLib.Source.remove(self._pending_refresh)
+        self._pending_refresh = GLib.timeout_add(DEBOUNCE_MS, self.refresh)
+
+    def refresh(self) -> bool:
+        self._pending_refresh = 0
+        start, end = self.input.get_buffer().get_bounds()
+        text = self.input.get_buffer().get_text(start, end, False)
+        masked, findings = self.session.mask(text, self.cfg)
+        self._active_count = sum(1 for f in findings if f.token)
+        self.output.get_buffer().set_text(masked)
+        return False
+
+    def set_input_text(self, text: str) -> None:
+        self.input.get_buffer().set_text(text)
+
+    # ------------------------------------------------------------------
+    # Portapapeles
+    # ------------------------------------------------------------------
+
+    def on_key_pressed(self, _ctl, keyval: int, _code: int, state: Gdk.ModifierType) -> bool:
+        if state & Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.on_copy()
+            return True
+        return False
+
+    def on_copy(self, *_args) -> None:
+        start, end = self.output.get_buffer().get_bounds()
+        text = self.output.get_buffer().get_text(start, end, False)
+        if not text:
+            return
+
+        warning = ""
+        if shutil.which("wl-copy"):
+            try:
+                subprocess.run(["wl-copy"], input=text.encode(), timeout=WL_COPY_TIMEOUT, check=True)
+            except (OSError, subprocess.SubprocessError):
+                self.get_clipboard().set_text(text)
+                warning = " (wl-copy fallo, se uso el portapapeles)"
+        else:
+            self.get_clipboard().set_text(text)
+            warning = " (sin wl-copy, el texto se pierde al cerrar)"
+
+        if self._active_count:
+            msg = "Copiado: {} enmascarados".format(self._active_count)
+        else:
+            msg = "Copiado sin detecciones"
+        self.toast.add_toast(Adw.Toast.new(msg + warning))
+
+    def offer_paste(self) -> None:
+        """Al abrir: ofrece cargar el texto que ya esta en el portapapeles."""
+
+        def loaded(clip: Gdk.Clipboard, result) -> None:
+            try:
+                text = clip.read_text_finish(result)
+            except GLib.Error:
+                return
+            if not text or not text.strip() or text == self._input_text():
+                return
+
+            def chosen(dialog: Adw.MessageDialog, res) -> None:
+                if dialog.choose_finish(res) == "yes":
+                    self.set_input_text(text)
+
+            dialog = Adw.MessageDialog(
+                heading="¿Pegar el portapapeles?",
+                body="El texto ya presente en el portapapeles se carga en la ventana.",
+            )
+            dialog.add_response("no", "No")
+            dialog.add_response("yes", "Pegar")
+            dialog.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+            dialog.set_default_response("yes")
+            dialog.choose(self, None, chosen)
+
+        self.get_clipboard().read_text_async(None, loaded)
+
+    def _input_text(self) -> str:
+        start, end = self.input.get_buffer().get_bounds()
+        return self.input.get_buffer().get_text(start, end, False)
+
+
+def on_activate(app: Adw.Application) -> None:
+    win = Window(application=app)
+    win.present()
+    win.offer_paste()
+
+
+def main() -> int:
+    app = Adw.Application(application_id=APP_ID)
+    app.connect("activate", on_activate)
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,79 @@
+# Zanaves — a local tool that masks personal data and secrets in text before you share it.
+# Copyright (C) 2026  yfloress
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
+"""Tests de la logica de la app, sin depender de GTK."""
+
+import sys
+import unittest
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE / "core"))
+sys.path.insert(0, str(BASE / "app"))
+import engine as g  # noqa: E402
+from logic import MaskSession  # noqa: E402
+
+CFG = g.load_config()
+
+
+def marker(entity: str, n: int) -> str:
+    return "<<{}_{:d}>>".format(entity, n)
+
+
+def rut(body: str) -> str:
+    return "{}-{}".format(body, g.rut_dv(body))
+
+
+class TestMaskSession(unittest.TestCase):
+    def test_enmascara_y_restaura(self):
+        s = MaskSession()
+        text = "rut {} correo a@b.cl".format(rut("12345678"))
+        masked, findings = s.mask(text, CFG)
+        expected = "rut " + marker("RUT", 1) + " correo " + marker("EMAIL", 1)
+        self.assertEqual(masked, expected)
+        self.assertEqual([f.entity for f in findings], ["RUT", "EMAIL"])
+        restored, n = s.restore(masked)
+        self.assertEqual(restored, text)
+        self.assertEqual(n, 2)
+
+    def test_exclusion_por_valor(self):
+        s = MaskSession()
+        s.excluded.add("a@b.cl")
+        masked, findings = s.mask("correo a@b.cl", CFG)
+        self.assertEqual(masked, "correo a@b.cl")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].token, "")
+
+    def test_exclusion_recuerda_entre_ediciones(self):
+        s = MaskSession()
+        s.mask("correo a@b.cl", CFG)
+        s.excluded.add("a@b.cl")
+        masked, _ = s.mask("correo a@b.cl y ademas c@d.cl", CFG)
+        self.assertIn("a@b.cl", masked)
+        self.assertIn(marker("EMAIL", 2), masked)
+
+    def test_reset_limpia_mapa_y_exclusiones(self):
+        s = MaskSession()
+        s.mask("correo a@b.cl", CFG)
+        s.excluded.add("a@b.cl")
+        s.reset()
+        self.assertEqual(s.smap.t2v, {})
+        self.assertEqual(s.excluded, set())
+        restored, n = s.restore(marker("EMAIL", 1) + " resto")
+        self.assertEqual((restored, n), (marker("EMAIL", 1) + " resto", 0))
+
+
+if __name__ == "__main__":
+    unittest.main()
