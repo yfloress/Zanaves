@@ -1,0 +1,76 @@
+# Занавес (Zanaves)
+
+Enmascara datos personales y secretos antes de compartir texto, y
+restaura las respuestas que traen marcadores. Todo local, sin red.
+
+Pegas el texto, ves que se detecto (RUT, correos, telefonos, tarjetas,
+claves...), desmarcas los falsos positivos y copias la version
+sanitaria. Cuando el modelo responde con marcadores como `<<RUT_1>>`,
+la vista Restaurar devuelve el texto original. El mapa
+marcador-valor vive solo en memoria mientras la app esta abierta.
+
+## Requisitos
+
+- Python >= 3.11
+- GTK4 + libadwaita con PyGObject: en Fedora,
+  `dnf install python3-gobject gtk4 libadwaita`
+- `wl-clipboard` (opcional pero recomendado: sin `wl-copy`, el
+  portapapeles puede perder el contenido al cerrar la ventana)
+
+## Uso
+
+```bash
+GSK_RENDERER=cairo python3 app/zanaves.py
+```
+
+`GSK_RENDERER=cairo` usa render por software: suficiente para esta
+ventana y evita problemas de drivers si el GTK viene de Nix sobre una
+distro que no es NixOS.
+
+En la ventana:
+
+- **Enmascarar**: vista previa en vivo mientras escribes; una casilla
+  por deteccion (desmarcada, ese valor queda tal cual); resaltado por
+  color en el texto original; `Ctrl+Enter` o Copiar para llevar el
+  resultado al portapapeles.
+- **Restaurar**: pega la respuesta del modelo con marcadores y obtén el
+  texto real. Solo restaura marcadores de la sesion actual.
+- **Nueva sesión**: borra el mapa de marcadores y las exclusiones.
+
+El atajo para abrir la ventana (y el `window-rule` flotante de niri)
+se configura fuera de este repositorio, en tu config del compositor.
+
+## Configuracion
+
+Los valores por defecto estan en `core/defaults.toml`. Para cambiar
+algo, crea `~/.config/zanaves/config.toml` (las listas se suman a las
+de defecto, los valores simples se reemplazan):
+
+```toml
+[entities]
+IPV6 = false            # desactiva un detector
+
+[allowlist]
+values = ["*@mi-dominio.cl"]   # nunca se enmascaran
+```
+
+## Motor por CLI
+
+El motor se puede usar solo (stdin -> stdout):
+
+```bash
+wl-paste | python3 core/engine.py text | wl-copy
+```
+
+Escribe por stderr un resumen tipo `RUT, EMAIL×2`.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests
+```
+
+## Licencia
+
+AGPL-3.0. Las reglas de deteccion provienen del proyecto pii-guard
+(mismo autor) y se sincronizan a mano si cambia un detector.
