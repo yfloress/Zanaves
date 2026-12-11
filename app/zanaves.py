@@ -100,6 +100,11 @@ class Window(Adw.ApplicationWindow):
         header.set_title_widget(switcher)
         header.pack_end(new_session)
 
+        # Logo pequeno a la izquierda; solo si el icono esta instalado.
+        theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default())
+        if theme.has_icon("zanaves"):
+            header.pack_start(Gtk.Image(icon_name="zanaves", pixel_size=16))
+
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
         toolbar.set_content(self.stack)
