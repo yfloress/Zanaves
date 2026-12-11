@@ -60,14 +60,50 @@ class Window(Adw.ApplicationWindow):
         super().__init__(**kwargs)
         self.cfg = engine.load_config()
         self.session = MaskSession()
-        self._pending_refresh = 0
-        self._active_count = 0
+        self._pending_mask = 0
+        self._pending_restore = 0
 
         self.set_title("Занавес")
-        self.set_default_size(640, 600)
+        self.set_default_size(640, 640)
 
+        self.mask_page = self._build_mask_page()
+        self.restore_page = self._build_restore_page()
+
+        self.stack = Adw.ViewStack()
+        self.stack.add_titled_with_icon(
+            self.mask_page, "mask", "Enmascarar", "edit-find-replace-symbolic"
+        )
+        self.stack.add_titled_with_icon(
+            self.restore_page, "restore", "Restaurar", "edit-undo-symbolic"
+        )
+
+        switcher = Adw.ViewSwitcher(stack=self.stack, policy=Adw.ViewSwitcherPolicy.WIDE)
+        new_session = Gtk.Button(label="Nueva sesión")
+        new_session.connect("clicked", self.on_new_session)
+
+        header = Adw.HeaderBar()
+        header.set_title_widget(switcher)
+        header.pack_end(new_session)
+
+        toolbar = Adw.ToolbarView()
+        toolbar.add_top_bar(header)
+        toolbar.set_content(self.stack)
+
+        self.toast = Adw.ToastOverlay()
+        self.toast.set_child(toolbar)
+        self.set_content(self.toast)
+
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key_pressed)
+        self.add_controller(keys)
+
+    # ------------------------------------------------------------------
+    # Paginas
+    # ------------------------------------------------------------------
+
+    def _build_mask_page(self) -> Gtk.Box:
         self.input = self._make_text_view(editable=True)
-        self.input.get_buffer().connect("changed", self.schedule_refresh)
+        self.input.get_buffer().connect("changed", self.schedule_mask_refresh)
         self.output = self._make_text_view(editable=False)
 
         self.detections_label = Gtk.Label(label="Detecciones", halign=Gtk.Align.START, css_classes=["title-4"])
@@ -77,34 +113,40 @@ class Window(Adw.ApplicationWindow):
         self._set_detections_visible(False)
 
         copy_btn = Gtk.Button(label="Copiar", css_classes=["suggested-action"])
-        copy_btn.connect("clicked", self.on_copy)
-
-        header = Adw.HeaderBar()
-        header.pack_end(copy_btn)
+        copy_btn.connect("clicked", self.on_copy_mask)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_margin_top(12)
         box.set_margin_bottom(12)
         box.set_margin_start(12)
         box.set_margin_end(12)
-        box.append(Gtk.Label(label="Texto original", halign=Gtk.Align.START, css_classes=["title-4"]))
+        box.append(self._section_row("Texto original"))
         box.append(self._scrolled(self.input))
         box.append(self.detections_label)
         box.append(self.detections_scroll)
-        box.append(Gtk.Label(label="Resultado", halign=Gtk.Align.START, css_classes=["title-4"]))
+        box.append(self._section_row("Resultado", copy_btn))
         box.append(self._scrolled(self.output))
+        return box
 
-        toolbar = Adw.ToolbarView()
-        toolbar.add_top_bar(header)
-        toolbar.set_content(box)
+    def _build_restore_page(self) -> Gtk.Box:
+        self.restore_input = self._make_text_view(editable=True)
+        self.restore_input.get_buffer().connect("changed", self.schedule_restore_refresh)
+        self.restore_output = self._make_text_view(editable=False)
+        self.restore_label = Gtk.Label(label="Texto restaurado", halign=Gtk.Align.START, css_classes=["title-4"])
 
-        self.toast = Adw.ToastOverlay()
-        self.toast.set_child(toolbar)
-        self.set_content(self.toast)
+        copy_btn = Gtk.Button(label="Copiar", css_classes=["suggested-action"])
+        copy_btn.connect("clicked", self.on_copy_restore)
 
-        keys = Gtk.EventControllerKey()
-        keys.connect("key-pressed", self.on_key_pressed)
-        self.add_controller(keys)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(12)
+        box.set_margin_bottom(12)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        box.append(self._section_row("Texto con marcadores"))
+        box.append(self._scrolled(self.restore_input))
+        box.append(self._section_row("Texto restaurado", copy_btn))
+        box.append(self._scrolled(self.restore_output))
+        return box
 
     # ------------------------------------------------------------------
     # Constructores de widgets
@@ -127,19 +169,27 @@ class Window(Adw.ApplicationWindow):
         scroll.set_child(view)
         return scroll
 
+    @staticmethod
+    def _section_row(title: str, action: Gtk.Widget | None = None) -> Gtk.Box:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        label = Gtk.Label(label=title, halign=Gtk.Align.START, hexpand=True, css_classes=["title-4"])
+        row.append(label)
+        if action is not None:
+            row.append(action)
+        return row
+
     # ------------------------------------------------------------------
-    # Actualizacion en vivo
+    # Enmascarar: vista previa en vivo
     # ------------------------------------------------------------------
 
-    def schedule_refresh(self, *_args) -> None:
-        if self._pending_refresh:
-            GLib.Source.remove(self._pending_refresh)
-        self._pending_refresh = GLib.timeout_add(DEBOUNCE_MS, self.refresh)
+    def schedule_mask_refresh(self, *_args) -> None:
+        if self._pending_mask:
+            GLib.Source.remove(self._pending_mask)
+        self._pending_mask = GLib.timeout_add(DEBOUNCE_MS, self.mask_refresh)
 
-    def refresh(self) -> bool:
-        self._pending_refresh = 0
-        start, end = self.input.get_buffer().get_bounds()
-        text = self.input.get_buffer().get_text(start, end, False)
+    def mask_refresh(self) -> bool:
+        self._pending_mask = 0
+        text = self._buffer_text(self.input)
         masked, findings = self.session.mask(text, self.cfg)
         self._active_count = sum(1 for f in findings if f.token)
         self.output.get_buffer().set_text(masked)
@@ -161,7 +211,7 @@ class Window(Adw.ApplicationWindow):
             )
 
     def _entity_tag(self, entity: str) -> None:
-        """Crea (una vez) el Gtk.TextTag de cada entidad en el buffer de entrada."""
+        """Crea (una sola vez) el Gtk.TextTag de cada entidad en la entrada."""
         buf = self.input.get_buffer()
         if buf.get_tag_table().lookup(entity) is None:
             color = Gdk.RGBA()
@@ -199,24 +249,55 @@ class Window(Adw.ApplicationWindow):
             self.session.excluded.discard(value)
         else:
             self.session.excluded.add(value)
-        self.schedule_refresh()
-
-    def set_input_text(self, text: str) -> None:
-        self.input.get_buffer().set_text(text)
+        self.schedule_mask_refresh()
 
     # ------------------------------------------------------------------
-    # Portapapeles
+    # Restaurar
     # ------------------------------------------------------------------
+
+    def schedule_restore_refresh(self, *_args) -> None:
+        if self._pending_restore:
+            GLib.Source.remove(self._pending_restore)
+        self._pending_restore = GLib.timeout_add(DEBOUNCE_MS, self.restore_refresh)
+
+    def restore_refresh(self) -> bool:
+        self._pending_restore = 0
+        restored, count = self.session.restore(self._buffer_text(self.restore_input))
+        self.restore_output.get_buffer().set_text(restored)
+        self.restore_label.set_label(
+            "Texto restaurado ({})".format(count) if count else "Texto restaurado"
+        )
+        return False
+
+    # ------------------------------------------------------------------
+    # Copiar, sesion y atajos
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _buffer_text(view: Gtk.TextView) -> str:
+        buf = view.get_buffer()
+        start, end = buf.get_bounds()
+        return buf.get_text(start, end, False)
 
     def on_key_pressed(self, _ctl, keyval: int, _code: int, state: Gdk.ModifierType) -> bool:
         if state & Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            self.on_copy()
+            if self.stack.get_visible_child() is self.restore_page:
+                self.on_copy_restore()
+            else:
+                self.on_copy_mask()
             return True
         return False
 
-    def on_copy(self, *_args) -> None:
-        start, end = self.output.get_buffer().get_bounds()
-        text = self.output.get_buffer().get_text(start, end, False)
+    def on_copy_mask(self, *_args) -> None:
+        self._copy(self._buffer_text(self.output), self._active_count)
+
+    def on_copy_restore(self, *_args) -> None:
+        text = self._buffer_text(self.restore_output)
+        if not text:
+            return
+        self.toast.add_toast(Adw.Toast.new("Copiado"))
+
+    def _copy(self, text: str, masked_count: int) -> None:
         if not text:
             return
 
@@ -231,11 +312,17 @@ class Window(Adw.ApplicationWindow):
             self.get_clipboard().set_text(text)
             warning = " (sin wl-copy, el texto se pierde al cerrar)"
 
-        if self._active_count:
-            msg = "Copiado: {} enmascarados".format(self._active_count)
+        if masked_count:
+            msg = "Copiado: {} enmascarados".format(masked_count)
         else:
             msg = "Copiado sin detecciones"
         self.toast.add_toast(Adw.Toast.new(msg + warning))
+
+    def on_new_session(self, *_args) -> None:
+        self.session.reset()
+        self.mask_refresh()
+        self.restore_refresh()
+        self.toast.add_toast(Adw.Toast.new("Sesión limpiada"))
 
     def offer_paste(self) -> None:
         """Al abrir: ofrece cargar el texto que ya esta en el portapapeles."""
@@ -245,12 +332,12 @@ class Window(Adw.ApplicationWindow):
                 text = clip.read_text_finish(result)
             except GLib.Error:
                 return
-            if not text or not text.strip() or text == self._input_text():
+            if not text or not text.strip() or text == self._buffer_text(self.input):
                 return
 
             def chosen(dialog: Adw.MessageDialog, res) -> None:
                 if dialog.choose_finish(res) == "yes":
-                    self.set_input_text(text)
+                    self.input.get_buffer().set_text(text)
 
             dialog = Adw.MessageDialog(
                 heading="¿Pegar el portapapeles?",
@@ -263,10 +350,6 @@ class Window(Adw.ApplicationWindow):
             dialog.choose(self, None, chosen)
 
         self.get_clipboard().read_text_async(None, loaded)
-
-    def _input_text(self) -> str:
-        start, end = self.input.get_buffer().get_bounds()
-        return self.input.get_buffer().get_text(start, end, False)
 
 
 def on_activate(app: Adw.Application) -> None:
