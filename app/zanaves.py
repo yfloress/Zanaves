@@ -76,7 +76,7 @@ if os.environ.get("ZANAVES_OPAQUE", "1") != "0":
 window {
     --window-bg-color: @window_bg_color;
     --view-bg-color: @view_bg_color;
-    background-color: @window_bg_color !important;
+    background-color: @window_bg_color;
 }
 """
 
@@ -448,7 +448,9 @@ def on_activate(app: Adw.Application) -> None:
     Gtk.StyleContext.add_provider_for_display(
         Gdk.Display.get_default(),
         provider,
-        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        # Por encima del gtk.css del usuario: es el unico camino para ganar
+        # en la cascada de GTK4, que no tiene manejo de importance.
+        Gtk.STYLE_PROVIDER_PRIORITY_USER + 1,
     )
     win = Window(application=app)
     win.present()
