@@ -37,7 +37,7 @@ def rut(body: str) -> str:
 
 
 class StubNer:
-    """NER falso para testear la integracion sin Presidio."""
+    """NER falso para testear la integracion sin spaCy."""
 
     def __init__(self, *findings: g.Finding) -> None:
         self._findings = list(findings)
