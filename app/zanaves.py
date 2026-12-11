@@ -21,6 +21,7 @@ Requiere GTK4 y libadwaita con PyGObject. El resto es libreria estandar.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -59,13 +60,23 @@ ENTITY_COLORS = {
 }
 SECRET_COLOR = "rgba(224,138,25,0.30)"
 
-# Superficie propia para los campos de texto: teñida con el acento del
-# sistema y opaca. El fondo de la ventana se deja al compositor.
+# Superficie propia para los campos de texto: teñida con el acento del sistema.
+# La ventana se pinta opaca por defecto: algunos setups pintan las ventanas
+# GTK4 con alpha via CSS de usuario y el compositor difumina lo que asoma.
+# ZANAVES_OPAQUE=0 devuelve la ventana al estilo del sistema (translucida).
 CSS = b"""
 textview.zanaves-field {
     background-color: mix(@window_bg_color, @accent_bg_color, 0.12);
     border-radius: 8px;
     padding: 8px;
+}
+"""
+if os.environ.get("ZANAVES_OPAQUE", "1") != "0":
+    CSS += b"""
+window {
+    --window-bg-color: @window_bg_color;
+    --view-bg-color: @view_bg_color;
+    background-color: @window_bg_color !important;
 }
 """
 
