@@ -97,7 +97,7 @@ install_ner() {
     ( cd "${REPO_DIR}"
       # uv en modo 'manual' (tipico en Nix) no baja pythons por si solo.
       uv python install 3.12
-      uv venv --python 3.12
+      uv venv --python 3.12 --clear
       uv pip install spacy
       uv pip install "${NER_MODEL_URL}" )
     info "NER listo en ${REPO_DIR}/.venv"
