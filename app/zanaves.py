@@ -14,7 +14,7 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
-"""Занавес (Zanaves): enmascara datos personales antes de compartir texto.
+"""Zanaves: enmascara datos personales antes de compartir texto.
 
 Requiere GTK4 y libadwaita con PyGObject. El resto es libreria estandar.
 """
@@ -77,7 +77,7 @@ class Window(Adw.ApplicationWindow):
         self._pending_mask = 0
         self._pending_restore = 0
 
-        self.set_title("Занавес")
+        self.set_title("Zanaves")
         self.set_default_size(640, 640)
 
         self.mask_page = self._build_mask_page()

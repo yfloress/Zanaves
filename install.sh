@@ -155,5 +155,5 @@ install_icon
 update_caches
 
 log "Listo. Lanza con: ${APP}"
-info "En tu menu de aplicaciones aparece como Занавес."
+info "En tu menu de aplicaciones aparece como Zanaves."
 info "Desinstala con: ./install.sh --uninstall"

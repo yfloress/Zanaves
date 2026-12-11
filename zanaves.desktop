@@ -1,7 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Занавес
-GenericName=Zanaves
+Name=Zanaves
 Comment=Enmascara datos personales antes de compartir texto
 Exec=zanaves
 Icon=zanaves
