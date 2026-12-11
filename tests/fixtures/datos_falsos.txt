@@ -1,0 +1,9 @@
+Ficha de prueba para Zanaves (datos sinteticos)
+
+Nombre: Usuario de Prueba
+RUT: 12345678-5
+Email: usuario@correo-de-prueba.cl
+Telefono: +56 9 6123 4567
+Tarjeta: 4111 1111 1111 1111
+IP del servidor: 190.100.10.5
+Clave de API: sk-ant-aaaaaaaaaaaaaaaaaaaa

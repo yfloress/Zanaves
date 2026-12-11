@@ -1,0 +1,36 @@
+# Configuracion por defecto de Zanaves.
+# No edites este archivo: crea ~/.config/zanaves/config.toml con solo lo que
+# quieras cambiar. Las listas del archivo de usuario se SUMAN a las de aqui;
+# los valores simples se reemplazan.
+
+[entities]
+EMAIL = true
+RUT = true
+PHONE_CL = true
+CREDIT_CARD = true
+IPV4 = true
+IPV6 = true
+PRIVATE_KEY = true
+AWS_KEY = true
+GITHUB_TOKEN = true
+ANTHROPIC_KEY = true
+OPENAI_KEY = true
+GOOGLE_API_KEY = true
+SLACK_TOKEN = true
+STRIPE_KEY = true
+JWT = true
+URL_CREDENTIALS = true
+SECRET_ASSIGNMENT = true
+
+[allowlist]
+# Patrones estilo glob (sin distinguir mayusculas) de valores que NUNCA se enmascaran.
+values = [
+  "noreply@anthropic.com",
+  "noreply@*",
+  "no-reply@*",
+  "*@example.com",
+  "*@example.org",
+  "*@example.net",
+  "*@users.noreply.github.com",
+  "git@*",
+]
