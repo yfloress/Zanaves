@@ -20,26 +20,36 @@ from __future__ import annotations
 import engine
 
 
+def _overlaps(f: engine.Finding, others: list[engine.Finding]) -> bool:
+    return any(f.start < o.end and o.start < f.end for o in others)
+
+
 class MaskSession:
     """Estado de la sesion: mapa de marcadores y valores excluidos por el usuario."""
 
-    def __init__(self) -> None:
+    def __init__(self, ner=None) -> None:
         self.smap = engine.SessionMap()
         self.excluded: set[str] = set()
+        self.ner = ner
 
     def reset(self) -> None:
-        """Borra el mapa de marcadores y las exclusiones."""
+        """Borra el mapa de marcadores y las exclusiones (el NER se conserva)."""
         self.smap.clear()
         self.excluded.clear()
 
     def mask(self, text: str, cfg: dict) -> tuple[str, list[engine.Finding]]:
         """Enmascara el texto; los valores excluidos quedan tal cual.
 
-        Devuelve (texto enmascarado, todos los hallazgos) para que la UI
-        pueda ofrecer una casilla por deteccion. Solo los hallazgos activos
-        reciben token; los excluidos quedan con token vacio.
+        Si hay un NER activo, agrega sus hallazgos descartando los que se
+        solapen con las regex (mas precisas). Devuelve (texto enmascarado,
+        todos los hallazgos) para que la UI pueda ofrecer una casilla por
+        deteccion. Solo los hallazgos activos reciben token; los excluidos
+        quedan con token vacio.
         """
         findings = engine.find(text, cfg)
+        if self.ner is not None:
+            extra = [f for f in self.ner.find(text) if not _overlaps(f, findings)]
+            findings = sorted(findings + extra, key=lambda f: f.start)
         active = [f for f in findings if f.value not in self.excluded]
         masked = engine.mask_findings(text, active, self.smap)
         return masked, findings

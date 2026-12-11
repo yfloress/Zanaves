@@ -36,6 +36,41 @@ def rut(body: str) -> str:
     return "{}-{}".format(body, g.rut_dv(body))
 
 
+class StubNer:
+    """NER falso para testear la integracion sin Presidio."""
+
+    def __init__(self, *findings: g.Finding) -> None:
+        self._findings = list(findings)
+
+    def find(self, _text: str) -> list[g.Finding]:
+        return self._findings
+
+
+class TestNerEnSesion(unittest.TestCase):
+    def test_hallazgos_ner_se_enmascaran(self):
+        s = MaskSession(ner=StubNer(g.Finding(20, 35, "PERSON", "Nombre Apellido")))
+        text = "correo a@b.cl firma Nombre Apellido"
+        masked, findings = s.mask(text, CFG)
+        expected = "correo " + marker("EMAIL", 1) + " firma " + marker("PERSON", 1)
+        self.assertEqual(masked, expected)
+        self.assertEqual([f.entity for f in findings], ["EMAIL", "PERSON"])
+        self.assertEqual(s.restore(masked)[0], text)
+
+    def test_ner_solapado_con_regex_se_descarta(self):
+        solapado = g.Finding(7, 9, "PERSON", "a@b")
+        s = MaskSession(ner=StubNer(solapado))
+        masked, findings = s.mask("correo a@b.cl", CFG)
+        self.assertEqual([f.entity for f in findings], ["EMAIL"])
+        self.assertEqual(masked, "correo " + marker("EMAIL", 1))
+
+    def test_exclusion_aplica_a_hallazgos_ner(self):
+        s = MaskSession(ner=StubNer(g.Finding(20, 35, "PERSON", "Nombre Apellido")))
+        s.excluded.add("Nombre Apellido")
+        masked, findings = s.mask("correo a@b.cl firma Nombre Apellido", CFG)
+        self.assertEqual(masked, "correo " + marker("EMAIL", 1) + " firma Nombre Apellido")
+        self.assertEqual(len(findings), 2)
+
+
 class TestMaskSession(unittest.TestCase):
     def test_enmascara_y_restaura(self):
         s = MaskSession()
