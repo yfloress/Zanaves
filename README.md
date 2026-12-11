@@ -44,19 +44,6 @@ sin él, la app funciona igual con las regex.
 allowlist de valores que nunca se enmascaran y elige el modelo de NER
 (`es_core_news_lg` por defecto).
 
-## Desarrollo
-
-```bash
-just test    # suite completa (stdlib pura, corre en cualquier lado)
-just run     # lanzar sin instalar
-```
-
-El motor también sirve solo, por CLI:
-
-```bash
-echo "mi rut es 12.345.678-5" | python3 core/engine.py text
-```
-
 ## Licencia
 
 AGPL-3.0. Las reglas de detección provienen del proyecto pii-guard
