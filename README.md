@@ -64,6 +64,32 @@ wl-paste | python3 core/engine.py text | wl-copy
 
 Escribe por stderr un resumen tipo `RUT, EMAIL×2`.
 
+## Nombres y direcciones (opcional)
+
+Las regex no detectan nombres propios ni direcciones en texto libre. La
+app puede usar Presidio con spaCy, cargandolo en segundo plano al abrir
+(mientras carga, funciona solo con regex, y sin el sigue igual):
+
+```bash
+uv venv --system-site-packages
+uv pip install "presidio-analyzer[spacy]"
+uv pip install "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
+.venv/bin/python app/zanaves.py
+```
+
+`--system-site-packages` reutiliza el PyGObject del sistema dentro del
+venv. Ajusta la version del modelo a la de tu spaCy (`3.8.0` aqui). Para
+desactivarlo o cambiar el modelo:
+
+```toml
+[ner]
+enabled = false
+model = "es_core_news_lg"
+```
+
+Las detecciones `PERSON` y `LOCATION` aparecen como una casilla mas en
+la lista; conviene revisarlas, el NER trae falsos positivos.
+
 ## Tests
 
 ```bash
