@@ -42,6 +42,17 @@ from logic import MaskSession  # noqa: E402
 APP_ID = "cl.zanaves.App"
 DEBOUNCE_MS = 150
 WL_COPY_TIMEOUT = 2
+VALUE_SNIPPET = 48
+
+ENTITY_COLORS = {
+    "EMAIL": "rgba(98,160,234,0.30)",
+    "RUT": "rgba(38,162,105,0.30)",
+    "PHONE_CL": "rgba(145,65,172,0.30)",
+    "CREDIT_CARD": "rgba(192,28,40,0.30)",
+    "IPV4": "rgba(33,144,145,0.30)",
+    "IPV6": "rgba(33,144,145,0.30)",
+}
+SECRET_COLOR = "rgba(224,138,25,0.30)"
 
 
 class Window(Adw.ApplicationWindow):
@@ -59,6 +70,12 @@ class Window(Adw.ApplicationWindow):
         self.input.get_buffer().connect("changed", self.schedule_refresh)
         self.output = self._make_text_view(editable=False)
 
+        self.detections_label = Gtk.Label(label="Detecciones", halign=Gtk.Align.START, css_classes=["title-4"])
+        self.detections_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        self.detections_scroll = Gtk.ScrolledWindow(min_content_height=150)
+        self.detections_scroll.set_child(self.detections_list)
+        self._set_detections_visible(False)
+
         copy_btn = Gtk.Button(label="Copiar", css_classes=["suggested-action"])
         copy_btn.connect("clicked", self.on_copy)
 
@@ -72,6 +89,8 @@ class Window(Adw.ApplicationWindow):
         box.set_margin_end(12)
         box.append(Gtk.Label(label="Texto original", halign=Gtk.Align.START, css_classes=["title-4"]))
         box.append(self._scrolled(self.input))
+        box.append(self.detections_label)
+        box.append(self.detections_scroll)
         box.append(Gtk.Label(label="Resultado", halign=Gtk.Align.START, css_classes=["title-4"]))
         box.append(self._scrolled(self.output))
 
@@ -124,7 +143,63 @@ class Window(Adw.ApplicationWindow):
         masked, findings = self.session.mask(text, self.cfg)
         self._active_count = sum(1 for f in findings if f.token)
         self.output.get_buffer().set_text(masked)
+        self._apply_tags(findings)
+        self._rebuild_detections(findings)
         return False
+
+    def _apply_tags(self, findings: list[engine.Finding]) -> None:
+        for entity in {f.entity for f in findings}:
+            self._entity_tag(entity)
+        buf = self.input.get_buffer()
+        start, end = buf.get_bounds()
+        buf.remove_all_tags(start, end)
+        for f in findings:
+            buf.apply_tag_by_name(
+                f.entity,
+                buf.get_iter_at_offset(f.start),
+                buf.get_iter_at_offset(f.end),
+            )
+
+    def _entity_tag(self, entity: str) -> None:
+        """Crea (una vez) el Gtk.TextTag de cada entidad en el buffer de entrada."""
+        buf = self.input.get_buffer()
+        if buf.get_tag_table().lookup(entity) is None:
+            color = Gdk.RGBA()
+            color.parse(ENTITY_COLORS.get(entity, SECRET_COLOR))
+            tag = Gtk.TextTag.new(entity)
+            tag.set_property("background-rgba", color)
+            buf.get_tag_table().add(tag)
+
+    def _rebuild_detections(self, findings: list[engine.Finding]) -> None:
+        child = self.detections_list.get_first_child()
+        while child:
+            self.detections_list.remove(child)
+            child = self.detections_list.get_first_child()
+
+        for f in findings:
+            snippet = f.value if len(f.value) <= VALUE_SNIPPET else f.value[:VALUE_SNIPPET] + "..."
+            row = Adw.ActionRow(title=f.entity, subtitle=snippet)
+            check = Gtk.CheckButton()
+            check.set_active(f.value not in self.session.excluded)
+            check.connect("toggled", self.on_toggle, f.value)
+            row.add_prefix(check)
+            self.detections_list.append(row)
+
+        self.detections_label.set_label(
+            "Detecciones ({})".format(len(findings)) if findings else "Detecciones"
+        )
+        self._set_detections_visible(bool(findings))
+
+    def _set_detections_visible(self, visible: bool) -> None:
+        self.detections_label.set_visible(visible)
+        self.detections_scroll.set_visible(visible)
+
+    def on_toggle(self, check: Gtk.CheckButton, value: str) -> None:
+        if check.get_active():
+            self.session.excluded.discard(value)
+        else:
+            self.session.excluded.add(value)
+        self.schedule_refresh()
 
     def set_input_text(self, text: str) -> None:
         self.input.get_buffer().set_text(text)
