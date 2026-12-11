@@ -95,6 +95,8 @@ install_ner() {
     # el del sistema suele ir por delante de las wheels de spaCy y forzaria
     # compilar (preshed, blis...). Con 3.12 todo llega como wheel.
     ( cd "${REPO_DIR}"
+      # uv en modo 'manual' (tipico en Nix) no baja pythons por si solo.
+      uv python install 3.12
       uv venv --python 3.12
       uv pip install spacy
       uv pip install "${NER_MODEL_URL}" )

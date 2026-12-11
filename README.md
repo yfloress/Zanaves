@@ -92,6 +92,7 @@ just ner-setup
 equivalente a:
 
 ```bash
+uv python install 3.12
 uv venv --python 3.12
 uv pip install spacy
 uv pip install "https://github.com/explosion/spacy-models/releases/download/es_core_news_md-3.8.0/es_core_news_md-3.8.0-py3-none-any.whl"
