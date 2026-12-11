@@ -39,6 +39,7 @@ class MaskSession:
     def __init__(self, ner=None) -> None:
         self.smap = engine.SessionMap()
         self.excluded: set[str] = set()
+        self.manual: set[str] = set()
         self.ner = ner
         self._copied: set[str] = set()
         self._last_active: list[engine.Finding] = []
@@ -47,6 +48,7 @@ class MaskSession:
         """Borra el mapa de marcadores y las exclusiones (el NER se conserva)."""
         self.smap.clear()
         self.excluded.clear()
+        self.manual.clear()
         self._copied.clear()
         self._last_active = []
 
@@ -73,6 +75,19 @@ class MaskSession:
                 extra = []
             extra = [f for f in extra if not _overlaps(f, findings)]
             findings = sorted(findings + extra, key=lambda f: f.start)
+
+        # Marcas manuales: valores que el usuario selecciono a mano.
+        if self.manual:
+            extra = []
+            for value in self.manual:
+                start = 0
+                while (i := text.find(value, start)) >= 0:
+                    f = engine.Finding(i, i + len(value), "MANUAL", value)
+                    if not _overlaps(f, findings):
+                        extra.append(f)
+                    start = i + len(value)
+            findings = sorted(findings + extra, key=lambda f: f.start)
+
         active = [f for f in findings if f.value not in self.excluded]
         self._last_active = active
         self._assign_tokens(active)

@@ -48,6 +48,10 @@ En la ventana:
   por deteccion (desmarcada, ese valor queda tal cual); resaltado por
   color en el texto original; `Ctrl+Enter` o Copiar para llevar el
   resultado al portapapeles.
+- **Enmascarar selección** (`Ctrl+M`): marca a mano lo que tú
+  selecciones — para lo que ninguna regex puede adivinar, como una
+  contraseña escrita en texto libre. Aparece como deteccion `MANUAL`,
+  con su casilla para desmarcarla.
 - **Restaurar**: pega la respuesta del modelo con marcadores y obtén el
   texto real. Solo restaura marcadores de la sesion actual.
 - **Nueva sesión**: borra el mapa de marcadores y las exclusiones.

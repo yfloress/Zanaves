@@ -135,6 +135,37 @@ class TestMaskSession(unittest.TestCase):
         masked, _ = s.mask("a@b.cl c@d.cl", CFG)
         self.assertEqual(masked, "a@b.cl " + marker("EMAIL", 1))
 
+
+class TestMarcasManuales(unittest.TestCase):
+    def test_manual_se_enmascara_y_restaura(self):
+        s = MaskSession()
+        s.manual.add("juanito1234")
+        text = "la clave es juanito1234 ojo"
+        masked, findings = s.mask(text, CFG)
+        self.assertEqual(masked, "la clave es " + marker("MANUAL", 1) + " ojo")
+        self.assertEqual([f.entity for f in findings], ["MANUAL"])
+        self.assertEqual(s.restore(masked)[0], text)
+
+    def test_manual_repite_el_mismo_marcador(self):
+        s = MaskSession()
+        s.manual.add("juanito1234")
+        masked, _ = s.mask("a juanito1234 b juanito1234", CFG)
+        expected = "a " + marker("MANUAL", 1) + " b " + marker("MANUAL", 1)
+        self.assertEqual(masked, expected)
+
+    def test_manual_no_pisa_deteccion_regex(self):
+        s = MaskSession()
+        s.manual.add("a@b.cl")
+        masked, _ = s.mask("correo a@b.cl", CFG)
+        self.assertEqual(masked, "correo " + marker("EMAIL", 1))
+
+    def test_reset_borra_las_marcas_manuales(self):
+        s = MaskSession()
+        s.manual.add("juanito1234")
+        s.reset()
+        masked, _ = s.mask("la clave es juanito1234", CFG)
+        self.assertEqual(masked, "la clave es juanito1234")
+
     def test_reset_limpia_mapa_y_exclusiones(self):
         s = MaskSession()
         s.mask("correo a@b.cl", CFG)

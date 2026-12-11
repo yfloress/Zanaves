@@ -55,6 +55,7 @@ ENTITY_COLORS = {
     "IPV6": "rgba(33,144,145,0.30)",
     "PERSON": "rgba(214,143,176,0.30)",
     "LOCATION": "rgba(180,130,90,0.30)",
+    "MANUAL": "rgba(120,120,120,0.35)",
 }
 SECRET_COLOR = "rgba(224,138,25,0.30)"
 
@@ -165,12 +166,15 @@ class Window(Adw.ApplicationWindow):
         copy_btn = Gtk.Button(label="Copiar", css_classes=["suggested-action"])
         copy_btn.connect("clicked", self.on_copy_mask)
 
+        manual_btn = Gtk.Button(label="Enmascarar selección", css_classes=["flat"])
+        manual_btn.connect("clicked", self.on_mask_selection)
+
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_margin_top(12)
         box.set_margin_bottom(12)
         box.set_margin_start(12)
         box.set_margin_end(12)
-        box.append(self._section_row("Texto original"))
+        box.append(self._section_row("Texto original", manual_btn))
         box.append(self._scrolled(self.input))
         box.append(self.detections_label)
         box.append(self.detections_scroll)
@@ -298,6 +302,10 @@ class Window(Adw.ApplicationWindow):
     def on_toggle(self, check: Gtk.CheckButton, value: str) -> None:
         if check.get_active():
             self.session.excluded.discard(value)
+        elif value in self.session.manual:
+            # Desmarcar una marca manual la descarta (no se re-detecta sola).
+            self.session.manual.discard(value)
+            self.session.excluded.add(value)
         else:
             self.session.excluded.add(value)
         self.schedule_mask_refresh()
@@ -337,7 +345,23 @@ class Window(Adw.ApplicationWindow):
             else:
                 self.on_copy_mask()
             return True
+        if state & Gdk.ModifierType.CONTROL_MASK and keyval in (Gdk.KEY_m, Gdk.KEY_M):
+            if self.stack.get_visible_child() is self.mask_page:
+                self.on_mask_selection()
+            return True
         return False
+
+    def on_mask_selection(self, *_args) -> None:
+        """Marca como MANUAL el texto seleccionado en la entrada."""
+        bounds = self.input.get_buffer().get_selection_bounds()
+        if not bounds:
+            self.toast.add_toast(Adw.Toast.new("Selecciona primero el texto a enmascarar"))
+            return
+        value = self.input.get_buffer().get_text(bounds[0], bounds[1], False)
+        if not value.strip():
+            return
+        self.session.manual.add(value)
+        self.schedule_mask_refresh()
 
     def on_copy_mask(self, *_args) -> None:
         self.session.mark_copied()
