@@ -34,3 +34,9 @@ values = [
   "*@users.noreply.github.com",
   "git@*",
 ]
+
+[ner]
+# Nombres y direcciones con Presidio, solo en la app (requiere venv; ver README).
+# Mientras carga el modelo, la app funciona solo con las regex.
+enabled = true
+model = "es_core_news_md"
