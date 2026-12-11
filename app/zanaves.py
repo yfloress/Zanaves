@@ -54,11 +54,11 @@ ENTITY_COLORS = {
 }
 SECRET_COLOR = "rgba(224,138,25,0.30)"
 
-# Superficie propia para los campos de texto: se distinguen del fondo de la
-# ventana y quedan opacos bajo reglas de blur del compositor.
+# Superficie propia para los campos de texto: teñida con el acento del
+# sistema y opaca bajo reglas de blur del compositor.
 CSS = b"""
 textview.zanaves-field {
-    background-color: @card_bg_color;
+    background-color: mix(@window_bg_color, @accent_bg_color, 0.12);
     border-radius: 8px;
     padding: 8px;
 }
