@@ -81,6 +81,21 @@ class TestEtiquetas(unittest.TestCase):
         self.assertFalse(worker.plausible("AWS_ACCESS_KEY_ID"))
         self.assertTrue(worker.plausible("Camila Rojas"))
 
+    def test_plausible_filtra_articulos_y_organizaciones(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ner_worker", BASE / "app" / "ner_worker.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        self.assertFalse(worker.plausible("El Domingo"))
+        self.assertFalse(worker.plausible("El Sabado 16"))
+        self.assertFalse(worker.plausible("El Sabado 22 de marzo"))
+        self.assertFalse(worker.plausible("Ministerio de Hacienda"))
+        self.assertFalse(worker.plausible("El Correos de Chile"))
+        self.assertTrue(worker.plausible("La Serena"))
+        self.assertTrue(worker.plausible("Del Parque 123"))
+        self.assertTrue(worker.plausible("Domingo Santa Maria 1234"))
+
 
 if __name__ == "__main__":
     unittest.main()

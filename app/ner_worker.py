@@ -52,10 +52,22 @@ RUIDO = {
     "abril", "agosto", "atentamente", "cordialmente", "diciembre", "directora",
     "director", "domingo", "enero", "estimada", "estimado", "estimados",
     "febrero", "gerente", "gracias", "hola", "jefe", "jueves", "julio",
-    "junio", "lunes", "martes", "mayo", "miercoles", "noviembre", "octubre",
+    "junio", "lunes", "martes", "marzo", "mayo", "miercoles", "noviembre", "octubre",
     "presidente", "presidenta", "saludos", "septiembre", "setiembre",
     "sabado", "secretaria", "secretario", "viernes",
 }
+
+# Prefijos de organizaciones: nada que empiece asi es un dato personal.
+ORGANIZACIONES = {
+    "asesoria", "banco", "clinica", "colegio", "comercial", "constructora",
+    "corporacion", "correos", "direccion", "empresa", "fundacion",
+    "gobierno", "hospital", "instituto", "juzgado", "ministerio",
+    "municipalidad", "servicio", "sindicato", "superintendencia",
+    "universidad",
+}
+
+# El modelo devuelve a veces el articulo pegado al hallazgo ("El Domingo").
+_ARTICULO = re.compile(r"^(?:el|la|los|las)\s+", re.IGNORECASE)
 
 
 def plausible(value: str) -> bool:
@@ -63,15 +75,41 @@ def plausible(value: str) -> bool:
 
     Un token suelto que mezcla letras y digitos (claves, usuarios, IDs)
     no es ni persona ni lugar; un identificador todo en mayusculas
-    tampoco. Y los paises junto con las palabras de cortesia o de
-    calendario son ruido, no datos personales.
+    tampoco. Los paises, las palabras de cortesia o de calendario y las
+    organizaciones son ruido, no datos personales; las listas se
+    consultan tambien sin el articulo inicial ("El Domingo" -> "domingo").
     """
     bajo = value.lower()
     if bajo in PAISES or bajo in RUIDO:
         return False
+    sin_articulo = _ARTICULO.sub("", bajo)
+    if sin_articulo != bajo and (sin_articulo in PAISES or sin_articulo in RUIDO):
+        return False
+    palabras = sin_articulo.split()
+    # Dias y meses con fecha pegada ("El Sabado 22 de marzo"): es una
+    # fecha, no un lugar. Solo cuenta como fecha si todo lo que sigue
+    # al dia son numeros, "de" u otra palabra de calendario; asi no se
+    # toca con calles tipo "Domingo Santa Maria 1234".
+    if palabras and palabras[0] in RUIDO:
+        resto = palabras[1:]
+        if all(p.isdigit() or p == "de" or p in RUIDO for p in resto):
+            return False
+    if palabras and palabras[0] in ORGANIZACIONES:
+        return False
     if len(value.split()) == 1:
         return not (_HAS_DIGIT.search(value) or _MAYUS_ID.match(value))
     return True
+
+
+def es_nombre(ent) -> bool:
+    """Veto del tagger: descarta entidades cuya raiz no es nombre propio.
+
+    El NER etiqueta a veces palabras comunes capitalizadas al inicio de
+    una oracion ("Firma: ...", "Pago con tarjeta") como persona o lugar.
+    El tagger del mismo pipeline ya analizo cada token: si la raiz del
+    span no es PROPN, la etiqueta del NER no es confiable.
+    """
+    return ent.root.pos_ == "PROPN"
 
 
 def main() -> None:
@@ -92,7 +130,7 @@ def main() -> None:
                     "value": value,
                 }
                 for ent in nlp(text).ents
-                if ent.label_ in LABELS
+                if ent.label_ in LABELS and es_nombre(ent)
                 for value in (text[ent.start_char:ent.end_char],)
                 if plausible(value)
             ]
