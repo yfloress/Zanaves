@@ -8,6 +8,10 @@ run:
 test:
 	python3 -m unittest discover -s tests
 
+# Banco de prueba de deteccion (con .venv mide tambien el NER).
+bench:
+	@if [ -x .venv/bin/python ]; then .venv/bin/python bench/bench.py; else python3 bench/bench.py; fi
+
 # Instalacion completa (launcher + escritorio + icono + NER si hay uv).
 install:
 	./install.sh
