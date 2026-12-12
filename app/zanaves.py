@@ -86,6 +86,9 @@ class Window(Adw.ApplicationWindow):
         super().__init__(**kwargs)
         self.cfg = engine.load_config()
         self.session = MaskSession()
+        self.ner_model = None
+        self._ner_busy = False
+        self._ner_cache: tuple[str, list] = ("", [])
         self._pending_mask = 0
         self._pending_restore = 0
 
@@ -162,9 +165,49 @@ class Window(Adw.ApplicationWindow):
         if model is None:
             self.toast.add_toast(Adw.Toast.new("No se pudo cargar el modelo de nombres"))
         else:
-            self.session.ner = model
+            # El modelo lo maneja la UI en un hilo aparte: session.ner queda
+            # vacio y los hallazgos llegan a mask() como `extra` ya calculados.
+            self.ner_model = model
             self.schedule_mask_refresh()
             self.toast.add_toast(Adw.Toast.new("Nombres y direcciones activos"))
+        return False
+
+    def _ner_take(self, text: str) -> list:
+        """Hallazgos NER del texto actual; si no hay, dispara el calculo."""
+        if self.ner_model is None or not text.strip():
+            return []
+        if self._ner_cache[0] == text:
+            return self._ner_cache[1]
+        self._ner_fetch(text)
+        return []
+
+    def _ner_fetch(self, text: str) -> None:
+        """Pide hallazgos al proceso NER fuera del hilo de GTK.
+
+        El modelo `lg` tarda decimas por pasada: correrlo en el hilo
+        principal congelaria la ventana a cada pausa de tipeo.
+        """
+        if self._ner_busy:
+            return
+        self._ner_busy = True
+
+        def work() -> None:
+            try:
+                findings = self.ner_model.find(text)
+            except Exception:
+                findings = None
+            GLib.idle_add(self._ner_done, text, findings)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _ner_done(self, text: str, findings) -> bool:
+        self._ner_busy = False
+        if findings is None:  # proceso NER caido: se desactiva y seguimos con regex
+            self.ner_model = None
+            self.toast.add_toast(Adw.Toast.new("El detector de nombres se detuvo"))
+            return False
+        self._ner_cache = (text, findings)
+        self.schedule_mask_refresh()
         return False
 
     # ------------------------------------------------------------------
@@ -264,7 +307,7 @@ class Window(Adw.ApplicationWindow):
     def mask_refresh(self) -> bool:
         self._pending_mask = 0
         text = self._buffer_text(self.input)
-        masked, findings = self.session.mask(text, self.cfg)
+        masked, findings = self.session.mask(text, self.cfg, extra=self._ner_take(text))
         self._active_count = sum(1 for f in findings if f.token)
         self.output.get_buffer().set_text(masked)
         self._apply_tags(findings)
@@ -452,7 +495,9 @@ def on_activate(app: Adw.Application) -> None:
         # en la cascada de GTK4, que no tiene manejo de importance.
         Gtk.STYLE_PROVIDER_PRIORITY_USER + 1,
     )
-    win = Window(application=app)
+    win = app.get_active_window()
+    if win is None:
+        win = Window(application=app)
     win.present()
     win.offer_paste()
 
