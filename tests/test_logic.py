@@ -84,6 +84,25 @@ class TestNerEnSesion(unittest.TestCase):
         self.assertEqual(masked, "correo " + marker("EMAIL", 1) + " firma Nombre Apellido")
         self.assertEqual(len(findings), 2)
 
+    def test_extra_precalculado_se_integra(self):
+        # La UI calcula el NER en un hilo aparte y pasa los hallazgos listos.
+        s = MaskSession()
+        extra = [g.Finding(20, 35, "PERSON", "Nombre Apellido")]
+        text = "correo a@b.cl firma Nombre Apellido"
+        masked, findings = s.mask(text, CFG, extra=extra)
+        expected = "correo " + marker("EMAIL", 1) + " firma " + marker("PERSON", 1)
+        self.assertEqual(masked, expected)
+        self.assertEqual([f.entity for f in findings], ["EMAIL", "PERSON"])
+        self.assertEqual(s.restore(masked)[0], text)
+
+    def test_extra_vacio_no_llama_al_ner(self):
+        # Con extra vacio el NER no se consulta: sin esto, la UI dispararia
+        # una pasada de spaCy en el hilo de GTK a cada pausa de tipeo.
+        s = MaskSession(ner=StubNerRoto())  # si se llamara, desactivaria el NER
+        masked, findings = s.mask("correo a@b.cl", CFG, extra=[])
+        self.assertEqual([f.entity for f in findings], ["EMAIL"])
+        self.assertIsNotNone(s.ner)
+
 
 class TestMaskSession(unittest.TestCase):
     def test_enmascara_y_restaura(self):

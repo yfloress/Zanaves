@@ -56,23 +56,26 @@ class MaskSession:
         """Protege del reciclaje los valores de la ultima salida copiada."""
         self._copied.update(f.value for f in self._last_active)
 
-    def mask(self, text: str, cfg: dict) -> tuple[str, list[engine.Finding]]:
+    def mask(self, text: str, cfg: dict, extra: list[engine.Finding] | None = None) -> tuple[str, list[engine.Finding]]:
         """Enmascara el texto; los valores excluidos quedan tal cual.
 
         Si hay un NER activo, agrega sus hallazgos descartando los que se
-        solapen con las regex (mas precisas). Devuelve (texto enmascarado,
+        solapen con las regex (mas precisas). `extra` son hallazgos NER ya
+        calculados por quien llama (p. ej. en un hilo aparte); pasar una
+        lista vacia evita el llamado al NER. Devuelve (texto enmascarado,
         todos los hallazgos) para que la UI pueda ofrecer una casilla por
         deteccion. Solo los hallazgos activos reciben token; los excluidos
         quedan con token vacio.
         """
         findings = engine.find(text, cfg)
-        if self.ner is not None:
+        if extra is None and self.ner is not None:
             try:
                 extra = self.ner.find(text)
             except Exception:  # proceso NER caido: se desactiva y seguimos con regex
                 print("zanaves: NER desactivado tras un error", file=sys.stderr)
                 self.ner = None
                 extra = []
+        if extra:
             extra = [f for f in extra if not _overlaps(f, findings)]
             findings = sorted(findings + extra, key=lambda f: f.start)
 
