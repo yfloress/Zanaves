@@ -34,14 +34,44 @@ LABELS = {
 
 _HAS_DIGIT = re.compile(r"\d")
 
+# Identificador de sistema (todo mayusculas, digitos y guiones bajos).
+_MAYUS_ID = re.compile(r"^[A-Z0-9_]+$")
+
+# Paises: el nombre del pais no es un dato personal; enmascararlo es ruido.
+PAISES = {
+    "alemania", "argentina", "bolivia", "brasil", "canada", "chile", "china",
+    "colombia", "corea", "ecuador", "eeuu", "espana", "estados unidos",
+    "europa", "francia", "holanda", "inglaterra", "italia", "japon", "mexico",
+    "paraguay", "peru", "reino unido", "rusia", "sudafrica", "uruguay", "usa",
+    "venezuela",
+}
+
+# Palabras de correspondencia y calendario que el modelo a veces etiqueta
+# como lugar o persona cuando van con mayuscula inicial.
+RUIDO = {
+    "abril", "agosto", "atentamente", "cordialmente", "diciembre", "directora",
+    "director", "domingo", "enero", "estimada", "estimado", "estimados",
+    "febrero", "gerente", "gracias", "hola", "jefe", "jueves", "julio",
+    "junio", "lunes", "martes", "mayo", "miercoles", "noviembre", "octubre",
+    "presidente", "presidenta", "saludos", "septiembre", "setiembre",
+    "sabado", "secretaria", "secretario", "viernes",
+}
+
 
 def plausible(value: str) -> bool:
     """Filtra falsos positivos tipicos del NER en texto informal.
 
-    Un token suelto que mezcla letras y digitos (claves, usuarios, IDs) no es
-    ni persona ni lugar; las direcciones con numeros abarcan varios tokens.
+    Un token suelto que mezcla letras y digitos (claves, usuarios, IDs)
+    no es ni persona ni lugar; un identificador todo en mayusculas
+    tampoco. Y los paises junto con las palabras de cortesia o de
+    calendario son ruido, no datos personales.
     """
-    return not (len(value.split()) == 1 and _HAS_DIGIT.search(value))
+    bajo = value.lower()
+    if bajo in PAISES or bajo in RUIDO:
+        return False
+    if len(value.split()) == 1:
+        return not (_HAS_DIGIT.search(value) or _MAYUS_ID.match(value))
+    return True
 
 
 def main() -> None:

@@ -59,6 +59,28 @@ class TestEtiquetas(unittest.TestCase):
         self.assertTrue(worker.plausible("Providencia 1234"))
         self.assertTrue(worker.plausible("Juan Perez"))
 
+    def test_plausible_filtra_paises_y_cortesias(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ner_worker", BASE / "app" / "ner_worker.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        self.assertFalse(worker.plausible("Chile"))
+        self.assertFalse(worker.plausible("Estados Unidos"))
+        self.assertFalse(worker.plausible("Saludos"))
+        self.assertFalse(worker.plausible("Secretaria"))
+        self.assertTrue(worker.plausible("Valpo"))
+        self.assertTrue(worker.plausible("Providencia"))
+
+    def test_plausible_filtra_identificadores_en_mayusculas(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("ner_worker", BASE / "app" / "ner_worker.py")
+        worker = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(worker)
+        self.assertFalse(worker.plausible("AWS_ACCESS_KEY_ID"))
+        self.assertTrue(worker.plausible("Camila Rojas"))
+
 
 if __name__ == "__main__":
     unittest.main()
