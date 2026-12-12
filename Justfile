@@ -12,6 +12,10 @@ test:
 bench:
 	@if [ -x .venv/bin/python ]; then .venv/bin/python bench/bench.py; else python3 bench/bench.py; fi
 
+# Fuzz: historias aleatorias para cazar falsos positivos y faltantes.
+fuzz:
+	@if [ -x .venv/bin/python ]; then .venv/bin/python bench/fuzz.py; else python3 bench/fuzz.py; fi
+
 # Instalacion completa (launcher + escritorio + icono + NER si hay uv).
 install:
 	./install.sh
